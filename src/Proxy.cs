@@ -68,6 +68,7 @@ public sealed class Proxy
         DateTime nextEndpointCheck = DateTime.MinValue, nextPoll = DateTime.MinValue, nextMetadata = DateTime.MinValue;
         DateTime? faultSince = null;
         string loggedCurrent = "", loggedSessions = "";
+        SessionSnapshot? previous = null;
         while (!_stop)
         {
             var now = DateTime.UtcNow;
@@ -82,7 +83,7 @@ public sealed class Proxy
             if (endpoint == null)
             {
                 Drop("the amplifier is not connected");
-                faultSince = null; loggedCurrent = ""; loggedSessions = "";
+                faultSince = null; loggedCurrent = ""; loggedSessions = ""; previous = null;
                 Thread.Sleep(500);
                 continue;
             }
@@ -101,7 +102,7 @@ public sealed class Proxy
             if (snapshot.Others.Count == 0)
             {
                 Drop("no other program has a media session");
-                faultSince = null; loggedCurrent = "";
+                faultSince = null; loggedCurrent = ""; previous = null;
                 Thread.Sleep(100);
                 continue;
             }
@@ -128,6 +129,17 @@ public sealed class Proxy
             }
 
             bool ownIsCurrent = _watcher.IsOwn(snapshot.CurrentId);
+            // The poll is slower than Windows: a paused session stays "current" for less than 16 ms when the own
+            // session plays, so the WARNING below cannot see it. This line counts each time that it can have happened.
+            if (!ReferenceEquals(snapshot, previous))
+            {
+                if (previous != null && status == PlayStatus.Playing && previous.CurrentId.Length > 0 && !_watcher.IsOwn(previous.CurrentId)
+                    && previous.CurrentStatus == PlayStatus.Playing
+                    && !(snapshot.CurrentId == previous.CurrentId && snapshot.CurrentStatus == PlayStatus.Playing)
+                    && !snapshot.Others.Any(o => o.Id == previous.CurrentId && o.Status == PlayStatus.Playing))
+                    Log.Write($"EXPOSED the current session ({previous.CurrentId}) stopped playing; the amplifier can have got \"paused\" for a moment");
+                previous = snapshot;
+            }
             if (snapshot.CurrentId != loggedCurrent)
             {
                 loggedCurrent = snapshot.CurrentId;
