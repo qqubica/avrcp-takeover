@@ -1,84 +1,107 @@
 # avrcp-takeover
 
-A Windows program that takes the Bluetooth remote-control conversation (AVRCP) with one device away
-from Windows. It exists for the Denon PMA-150H amplifier (Bluetooth address `0005CDB05FC9`).
+A Windows program for the Denon PMA-150H amplifier (Bluetooth address `0005CDB05FC9`).
 
 **The fault it removes:** two videos play in Chrome, the user pauses one, and the amplifier goes silent.
-Chrome reports "Paused" for its one media session. The Windows service `BthAvctpSvc` sends that state to
+Chrome reports "Paused" for its media session. The Windows service `BthAvctpSvc` sends that state to
 the amplifier over AVRCP, and the amplifier mutes its Bluetooth input (confirmed 2026-11-26).
-This program reports "playing" while the PC sends sound to the amplifier (rule in `MediaLogic`).
 
-**Status (2026-12-03): built and self-tested; NOT run against the amplifier.** Every step that needs
-SYSTEM rights is untested, because the session that wrote it had no admin rights. The first installed
-run is the test. Read `%LOCALAPPDATA%\avrcp-takeover\agent.log` after it. Not reviewed by Kuba.
+**How (second design, 2026-12-03):** the program has its own media session in Windows. That session says
+"playing" while the PC sends sound to the amplifier (rule in `MediaLogic`), and the program keeps it the
+"current" session, which is the one that Windows reports to the amplifier. It changes nothing in Windows.
+The name of the project is from the first design; the program does not take AVRCP over any more.
 
-## Parts (one exe, C#, .NET 8, no packages)
+**Status (2026-12-03): installed for Kuba's user and running. Tested with fake sessions only. NOT confirmed
+with the amplifier** (it was not connected during the work). Not reviewed by Kuba.
+The first real use is the test. Read `%LOCALAPPDATA%\avrcp-takeover\proxy.log` after it.
 
-- `broker` (SYSTEM, scheduled task `AvrcpTakeoverBroker`): stops or starts `BthAvctpSvc`, opens the
-  driver with the identity of that service, and gives the handle to the agent. Named pipe
-  `avrcp-takeover-broker`, open to SYSTEM and to one user SID. It accepts only AVRCP transport paths.
-- `agent` (the user, scheduled task `AvrcpTakeoverAgent`, no admin): the AVRCP target. It answers the
-  amplifier, reads the sound level and the Windows media sessions, and does what the remote buttons ask.
-- `selftest`: 35 checks of the protocol code and of the play-state rule, without Bluetooth.
-- `status`, `send <command>`: diagnosis, no admin.
+## Parts (one exe, C#, .NET 8, no packages, no admin)
 
-"Connected" means: the driver interface is present AND Windows shows an active playback device for the
-Bluetooth address. The interface alone stays present when the amplifier is off (seen 2026-12-03), so it
-must not be used alone.
+- `run`: the program. One instance for each user (mutex). Starts from the `Run` registry key of the user.
+  Installed in `%LOCALAPPDATA%\Programs\avrcp-takeover`. Settings in `settings.json` (see `README.md`).
+- `selftest`: 27 checks of the rules (`MediaLogic`, `RetakePolicy`, `ButtonRouter`), without Windows media.
+- `status`: what the program sees now.
+- `tools/session-lab`: test tool (fake sessions, watcher of the "current" session, silent tone). Not installed.
 
-Sequence for one connection: the device connects → wait `delaySeconds` (Windows needs its service to finish
-the connection) → `PREPARE` (open the driver while the service still runs; this proves the identity and
-changes nothing) → `TAKEOVER` (stop the service, open the driver) → AVRCP session. Each 2 s the agent
-checks that the service did not start again. When the device goes away or the agent exits, the agent
-starts the service again, so each connection begins in the normal state of Windows.
-After 3 failures in a row the agent stops trying until it restarts (log line `GAVE UP`), because each
-try stops the Windows service and drops the remote-control channel.
+One pass of the loop (each 100 ms, `Proxy.Run`):
 
-## Facts about Windows that this depends on (found 2026-12-03, driver 10.0.26100.9818)
+1. The amplifier counts as connected when Windows shows an **active** playback device with the Bluetooth
+   address. If not: no own session, nothing else.
+2. No session of another program: no own session. Windows has no "paused" to send then.
+3. Own session state = "playing" when sound goes to the amplifier (peak meter, hold 5 s) or another session
+   plays; else "paused".
+4. Own session is not the current one for 1.2 s while it plays: make a **new** own session (see the facts).
+5. A button press on the own session (media key, media panel, amplifier remote) goes to another session
+   (`ButtonRouter`): pause the one that plays; if none plays, toggle the one that played last.
+6. Log line `WARNING sound plays and the current session (...) does not play`: the state in which the
+   amplifier can go silent. The next line gives how long it lasted.
 
-They come from the public symbols and the code of `Microsoft.Bluetooth.AvrcpTransport.sys` and
-`BthAvctpSvc.dll` (`cdbX64 -z <file> -y srv*<cache>*https://msdl.microsoft.com/download/symbols`).
+## Facts about Windows that this depends on (found 2026-12-03, build 26300.9974)
+
+From tests and from the public symbols of `BthAvctpSvc.dll` and `npsm.dll`
+(`cdbX64 -z <file> -y srv*<cache>*https://msdl.microsoft.com/download/symbols`).
 Nothing here is documented by Microsoft. **Check them again after a large Windows update.**
 
-- The driver does L2CAP only. AVCTP and AVRCP are done in user mode by `BthAvctpSvc`.
-- Device interface class `{bc03ba80-efb5-4149-9cdd-0d1074a940e1}`, one instance for each connected
-  AVRCP device (on the `BTHENUM\{0000110e-...}` node of the Denon).
-- Control codes (buffered): `0x414004` read-queue config (in: u16 depth; the service uses 10),
-  `0x414008` read channel state (in: u32 channel; out: u32 channel, u16, u16 = the two MTUs, u8 connected),
-  `0x41400C` read channel event (out: 17 bytes, layout not decoded; the agent polls the state instead),
-  `0x414010` read channel data (in: u32 channel; stays pending), `0x414014` write channel data
-  (in: u32 channel, u32 length, data), `0x414404` connect and `0x414408` disconnect (in: u32 channel).
-  Channel 1 = control, 2 = browsing.
-- The driver opens only for a token that holds the SID of the service `BthAvctpSvc`
-  (`S-1-5-80-1264790548-4164306546-4160824920-750804445-3452039388`; function `IsCallingProcess`,
-  hard-coded security descriptor). A normal user gets error 5 (tested). The broker copies the token of
-  the running service; the second way is `LogonUserExExW` with the SID as an extra group.
-- First handle opens → the driver connects the channel. Last handle closes → the driver disconnects it.
-  A close that is not the last one does nothing (`EvtFileClose` counts the handles), so `PREPARE` is safe.
-- `BthAvctpSvc` also publishes the A2DP and AVRCP SDP records and hosts WinRT classes
-  (`Microsoft.Bluetooth.Audio.Interface.Internal.*`). So Windows can start it again at any time.
-  **Never disable it and never change its binary or its registry key** (with the service disabled the
-  amplifier could not connect, 2026-11-26).
-- Windows 11 here writes no event 7036 for this service, so an event trigger cannot see it start.
+- `BthAvctpSvc` reads the media state from the Now Playing Session Manager (class `NpsmMediaController`,
+  interfaces `INowPlayingSessionManager`, `INowPlayingSession`). That is the same list as the public API
+  `GlobalSystemMediaTransportControlsSessionManager`. Not proven by a test: that it reports the *current*
+  session. The fault fits that reading.
+- The current session is chosen in `npsm!CNowPlayingSessionManager::_EvaluateCurrentSession`, called on each
+  state change: (1) a session "in interaction" wins; (2) else a playing session wins, and among playing
+  sessions the one that became current last (time in whole seconds); (3) else the same among the others.
+- Seen in tests (`tools/session-lab`, 15 runs):
+  - The current session pauses and another session plays: the current session moves to the playing one in
+    less than 16 ms. This happened each time.
+  - A session that starts to play takes "current" from a playing session in some runs and not in others.
+  - Pause then play, "Changing" then play, play again, and a Play command to the own session did **not**
+    take "current" back. A **new** session that plays took it each time (9 of 9).
+  - A command to another session through the public API (`TryPauseAsync`) does not change the current session.
+  - A new session of the same program replaces the old one in the list; for about 15 ms the list has neither.
+- Chrome can have two sessions with the same name `Chrome` (seen once).
+- **Stopping `BthAvctpSvc` removes the playback device of the amplifier** (audio event 65: state 8 about
+  30 ms after the stop, 4 of 4; state 1 again 0.2 to 0.9 s after the service starts). This is why the first
+  design failed: it stopped the service, saw "device gone", started the service, and repeated that each 19 s.
+  The note of 2026-11-26 says that a manual stop "fixes the mute". The audio log of that day has one gap of
+  78 s (14:30:47 to 14:32:05) near that test. It is not known whether the stop caused the gap, or what ended it.
+- **Never disable `BthAvctpSvc` and never change its binary or its registry key** (with the service disabled
+  the amplifier could not connect, 2026-11-26).
 
-## Open points for the first real run
+## The first design (commit 8efd0fd)
 
-- Does the copied token open the driver (`prepare: OK` in the log)?
-- Does the amplifier talk to the agent after the takeover (`rx` lines)? The SDP record of the stopped
-  service may be gone; if the amplifier needs it, the agent must publish its own record.
-- Does one read return exactly one L2CAP packet? The `rx` lines show it.
-- Does the amplifier stay connected for hours with the service stopped?
+A SYSTEM helper (scheduled task `AvrcpTakeoverBroker`) stopped `BthAvctpSvc` and opened Microsoft's AVRCP
+transport driver with the identity of the service; an agent (task `AvrcpTakeoverAgent`) spoke AVRCP.
+What worked in the one real run: the copied token opened the driver, the control channel connected.
+What is not known: whether the amplifier talks to the agent (no packet arrived in 2 s).
+The driver facts (control codes, security descriptor, handle counting) are in `CLAUDE.md` of that commit.
+An idea that was not tested: keep a driver handle open while the service stops, so the AVRCP channel does not
+disconnect. It helps only if the disconnect removes the playback device, and not the stop of the service itself.
+
+**Its two scheduled tasks and its files in `C:\Program Files\avrcp-takeover` are still installed**
+(2026-12-03; removal needs admin: `uninstall.ps1 -OldVersion`). The old agent is harmless while
+`%LOCALAPPDATA%\avrcp-takeover\config.json` has an empty `devices` list. **Do not put a device back in
+`config.json`.** The new program reads `settings.json` for this reason.
+
+## Open points for the first real use
+
+- Does the amplifier stay on when one of two videos pauses?
+- How many `WARNING` lines does the log have, and how long did each state last? If the amplifier mutes
+  in a state of 1 s, shorten the wait in `RetakePolicy` or find the "in interaction" call.
+- Does the amplifier react when the own session becomes current (a new title, a short gap)?
+- Kuba also reported a delay between play and sound from the amplifier (2026-12-03, with the first version
+  running). Not explained. Ask whether it is still there with the first version stopped.
+- If the amplifier mutes while the own session is current and plays: the assumption about the current
+  session is wrong. Then look at what `NpsmMediaController::UpdateDataSource` reads.
 
 ## Rules
 
-- AVRCP byte layouts come from a reference (Google Bumble: `avctp.py`, `avc.py`, `avrcp.py`), not from
-  memory. Add a self-test vector for each new message.
-- Not done on purpose: volume sync (Windows volume → amplifier volume). With the service stopped, the
-  Windows volume is a software volume. Do not add `SetAbsoluteVolume` without a plan against double
-  attenuation.
+- Tests with fake sessions run only while the amplifier is **not** connected (`session-lab` checks this).
+  Recipe: settings file with `devices: ["Realtek Digital Output"]` (nothing is connected to that output),
+  `SessionLab tone "Realtek Digital" 20`, the program with `run --settings <file> --log <file>` (stop the
+  installed copy first: one instance only), `SessionLab watch 20`, `SessionLab session exp.chrome "FAKE REACT" "2,P,4,S,3"`.
+  For button tests add `ignore: ["Chrome", "Spotify.exe"]`, or the press goes to Kuba's real video.
 - Do not create the fault for a test while Kuba listens. Reading the log is enough.
-- Build: `build.ps1` (no admin). Install and uninstall need an elevated PowerShell. Uninstall keeps the
-  logs and the settings (`-Purge` deletes them).
-- Tested without admin (2026-12-03): self-test; `status`; the helper's path filter; the agent's
-  "change nothing" path when the helper cannot get the identity or does not run.
+- Not done on purpose: play position, and anything that sends AVRCP. The volume of Windows still sets the
+  volume of the amplifier, because the Windows service does that.
+- Build: `build.ps1`. Install: `install.ps1` (no admin; it stops and starts only the copy in the install folder).
+- In a bash command, `$_` inside double quotes is expanded by bash. Put PowerShell code that uses `$_` in a `.ps1` file.
 - Analytics: not a website; none.

@@ -1,3 +1,6 @@
 src/bin/
 src/obj/
 dist/
+tools/session-lab/bin/
+tools/session-lab/obj/
+tools/session-lab/out/
