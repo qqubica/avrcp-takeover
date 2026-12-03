@@ -1,5 +1,8 @@
 # avrcp-takeover
 
+Own git repository since 2026-12-03: `qqubica/avrcp-takeover` (private). Commit in this folder; the
+workspace root ignores it. The commits from before were copied from the workspace history with new hashes.
+
 A Windows program for the Denon PMA-150H amplifier (Bluetooth address `0005CDB05FC9`).
 
 **The fault it removes:** two videos play in Chrome, the user pauses one, and the amplifier goes silent.
@@ -75,7 +78,7 @@ Nothing here is documented by Microsoft. **Check them again after a large Window
 - **Never disable `BthAvctpSvc` and never change its binary or its registry key** (with the service disabled
   the amplifier could not connect, 2026-11-26).
 
-## The first design (commit 8efd0fd)
+## The first design (tag `first-design`)
 
 A SYSTEM helper (scheduled task `AvrcpTakeoverBroker`) stopped `BthAvctpSvc` and opened Microsoft's AVRCP
 transport driver with the identity of the service; an agent (task `AvrcpTakeoverAgent`) spoke AVRCP.
