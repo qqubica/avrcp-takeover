@@ -5,8 +5,8 @@ using Windows.Media.Control;
 using Windows.Media.Playback;
 
 // Test tool for avrcp-takeover: fake media sessions, a watcher of the "current" session, and a tone that nobody hears.
-// It stops at once when the amplifier (Bluetooth address below) is connected: a fake session that pauses while it is
-// "current" would make the amplifier go silent.
+// It stops at once when any Bluetooth playback device is connected: a fake session that pauses while it is
+// "current" would make a Bluetooth amplifier go silent.
 //
 // SessionLab session <id> <title> <script>
 //     Makes a media session with that id (use ids that start with "exp."). The script is a comma list:
@@ -22,7 +22,10 @@ static class P
 {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
-    static bool DenonActive()
+    // PKEY_Device_EnumeratorName: BTHENUM, BTHHFENUM, ... for Bluetooth audio devices.
+    const string EnumeratorName = "{a45c254e-df1c-4efd-8020-67d146a850e0},24";
+
+    static bool BluetoothActive()
     {
         using var render = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render");
         if (render == null) return false;
@@ -32,8 +35,7 @@ static class P
             if (key?.GetValue("DeviceState") is not int state || state != 1) continue;
             using var props = key.OpenSubKey("Properties");
             if (props == null) continue;
-            foreach (string value in props.GetValueNames())
-                if (props.GetValue(value) is string text && text.Contains("0005CDB05FC9", StringComparison.OrdinalIgnoreCase)) return true;
+            if (props.GetValue(EnumeratorName) is string e && e.StartsWith("BTH", StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
     }
@@ -42,7 +44,7 @@ static class P
 
     static int Main(string[] a)
     {
-        if (DenonActive()) { Console.WriteLine("ABORT: the amplifier is connected"); return 9; }
+        if (BluetoothActive()) { Console.WriteLine("ABORT: a Bluetooth playback device is connected"); return 9; }
         if (a[0] == "tone")
         {
             // tone <part of device name> <seconds>: a 440 Hz tone at -60 dBFS (not audible) to one playback device.
@@ -76,7 +78,7 @@ static class P
             var end = DateTime.UtcNow.AddSeconds(double.Parse(a[1]));
             while (DateTime.UtcNow < end)
             {
-                if (DenonActive()) { Console.WriteLine("ABORT: the amplifier is connected"); return 9; }
+                if (BluetoothActive()) { Console.WriteLine("ABORT: a Bluetooth playback device is connected"); return 9; }
                 string cur = "";
                 try { cur = m.GetCurrentSession()?.SourceAppUserModelId ?? "(none)"; } catch { cur = "(err)"; }
                 var parts = new List<string>();
@@ -103,7 +105,7 @@ static class P
         Create();
         foreach (string step in a[3].Split(','))
         {
-            if (DenonActive()) { Console.WriteLine("ABORT: the amplifier is connected"); break; }
+            if (BluetoothActive()) { Console.WriteLine("ABORT: a Bluetooth playback device is connected"); break; }
             if (step == "P") { smtc.PlaybackStatus = MediaPlaybackStatus.Playing; Console.WriteLine(T() + " " + a[1] + " -> Playing"); }
             else if (step == "S") { smtc.PlaybackStatus = MediaPlaybackStatus.Paused; Console.WriteLine(T() + " " + a[1] + " -> Paused"); }
             else if (step == "R") { smtc.PlaybackStatus = MediaPlaybackStatus.Paused; Thread.Sleep(50); smtc.PlaybackStatus = MediaPlaybackStatus.Playing; Console.WriteLine(T() + " " + a[1] + " reassert"); }

@@ -36,6 +36,21 @@ public static class Endpoint
     public static string? Find(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
+        return Search((_, props) => props.GetValueNames().Any(v => props.GetValue(v) is string s && s.Contains(text, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // PKEY_Device_EnumeratorName: "BTHENUM" for a classic Bluetooth audio device (A2DP).
+    const string EnumeratorName = "{a45c254e-df1c-4efd-8020-67d146a850e0},24";
+
+    /// <summary>
+    /// Finds the active playback device of a Bluetooth amplifier, speaker or headphones (A2DP). Used when the
+    /// settings name no device. Returns the endpoint ID, or null.
+    /// </summary>
+    public static string? FindBluetooth() =>
+        Search((_, props) => props.GetValue(EnumeratorName) is string e && e.Equals("BTHENUM", StringComparison.OrdinalIgnoreCase));
+
+    static string? Search(Func<string, RegistryKey, bool> match)
+    {
         using var render = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render");
         if (render == null) return null;
         foreach (string name in render.GetSubKeyNames())
@@ -44,9 +59,7 @@ public static class Endpoint
             if (key?.GetValue("DeviceState") is not int state || state != 1) continue;
             using var props = key.OpenSubKey("Properties");
             if (props == null) continue;
-            foreach (string value in props.GetValueNames())
-                if (props.GetValue(value) is string s && s.Contains(text, StringComparison.OrdinalIgnoreCase))
-                    return "{0.0.0.00000000}." + name;
+            if (match(name, props)) return "{0.0.0.00000000}." + name;
         }
         return null;
     }

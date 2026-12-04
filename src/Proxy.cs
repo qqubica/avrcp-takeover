@@ -4,7 +4,10 @@ namespace AvrcpTakeover;
 
 public sealed class Config
 {
-    /// <summary>Bluetooth addresses (12 hex digits) of the amplifiers. A part of a playback device name works too.</summary>
+    /// <summary>
+    /// Bluetooth addresses (12 hex digits) of the amplifiers. A part of a playback device name works too.
+    /// Empty = any connected Bluetooth playback device (A2DP).
+    /// </summary>
     public string[] Devices { get; set; } = Array.Empty<string>();
     /// <summary>The state stays "playing" for this long after the last sound.</summary>
     public double HoldSeconds { get; set; } = 5;
@@ -12,6 +15,8 @@ public sealed class Config
     public bool TakeCurrent { get; set; } = true;
     /// <summary>Programs whose media sessions the program does not look at (the name that the log shows, for example "Spotify.exe").</summary>
     public string[] Ignore { get; set; } = Array.Empty<string>();
+
+    public static string Describe(string[] devices) => devices.Length > 0 ? string.Join(",", devices) : "any Bluetooth playback device";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "avrcp-takeover");
     // Not config.json: the first version of the program reads that file, and its scheduled task can still exist.
@@ -52,6 +57,7 @@ public sealed class Proxy
 
     string? FindEndpoint()
     {
+        if (_config.Devices.Length == 0) return Endpoint.FindBluetooth();
         foreach (string d in _config.Devices)
             if (Endpoint.Find(d) is string id) return id;
         return null;
@@ -59,8 +65,7 @@ public sealed class Proxy
 
     public int Run()
     {
-        Log.Write($"start, devices: {string.Join(",", _config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}");
-        if (_config.Devices.Length == 0) { Log.Write("no device in the settings, nothing to do"); return 1; }
+        Log.Write($"start, devices: {Config.Describe(_config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { _stop = true; _own?.Dispose(); };
 
         string? endpoint = null;

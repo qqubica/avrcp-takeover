@@ -1,10 +1,14 @@
 # Installs avrcp-takeover for this user and starts it. No admin rights needed.
-#   powershell -ExecutionPolicy Bypass -File install.ps1
-param([string]$BtAddress = '0005CDB05FC9')  # Bluetooth address of the Denon PMA-150H
+#   powershell -ExecutionPolicy Bypass -File install.ps1 [-BtAddress <12 hex digits>]
+# Without -BtAddress the program acts for any connected Bluetooth playback device.
+# The program needs the .NET 8 Desktop Runtime (https://dotnet.microsoft.com/download/dotnet/8.0).
+param([string]$BtAddress = '')
 $ErrorActionPreference = 'Stop'
 
+# dist\ after build.ps1; the folder of this script in a release zip.
 $dist = Join-Path $PSScriptRoot 'dist'
-if (-not (Test-Path "$dist\avrcp-takeover.exe")) { throw 'dist\avrcp-takeover.exe is missing. Run build.ps1 first.' }
+if (-not (Test-Path "$dist\avrcp-takeover.exe")) { $dist = $PSScriptRoot }
+if (-not (Test-Path "$dist\avrcp-takeover.exe")) { throw 'avrcp-takeover.exe is missing. Run build.ps1 first.' }
 $target = Join-Path $env:LOCALAPPDATA 'Programs\avrcp-takeover'
 $exe = Join-Path $target 'avrcp-takeover.exe'
 
@@ -19,7 +23,7 @@ $folder = Join-Path $env:LOCALAPPDATA 'avrcp-takeover'
 $settings = Join-Path $folder 'settings.json'
 if (-not (Test-Path $settings)) {
   New-Item -ItemType Directory -Force $folder | Out-Null
-  [ordered]@{ devices = @($BtAddress); holdSeconds = 5; takeCurrent = $true; ignore = @() } | ConvertTo-Json | Set-Content $settings -Encoding utf8
+  [ordered]@{ devices = @($BtAddress | Where-Object { $_ }); holdSeconds = 5; takeCurrent = $true; ignore = @() } | ConvertTo-Json | Set-Content $settings -Encoding utf8
 }
 
 # Start with Windows (for this user) and start now.

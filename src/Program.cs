@@ -27,15 +27,15 @@ switch (mode)
     case "status":
     {
         var config = Config.Load(Option("--settings", Config.DefaultPath));
-        Console.WriteLine("devices in the settings: " + (config.Devices.Length > 0 ? string.Join(",", config.Devices) : "none"));
+        Console.WriteLine("devices in the settings: " + Config.Describe(config.Devices));
         bool runs = Mutex.TryOpenExisting(@"Local\avrcp-takeover", out var m);
         m?.Dispose();
         Console.WriteLine("program: " + (runs ? "runs" : "does not run"));
         var meter = new SoundMeter();
-        foreach (string d in config.Devices)
+        foreach (string d in config.Devices.Length > 0 ? config.Devices : new[] { "" })
         {
-            string? id = Endpoint.Find(d);
-            Console.WriteLine($"playback device of {d}: {id ?? "not connected"}");
+            string? id = d.Length > 0 ? Endpoint.Find(d) : Endpoint.FindBluetooth();
+            Console.WriteLine($"playback device of {(d.Length > 0 ? d : "any Bluetooth device")}: {id ?? "not connected"}");
             if (id == null) continue;
             float peak = 0;
             for (int n = 0; n < 15; n++) { peak = Math.Max(peak, meter.Peak(id, DateTime.UtcNow)); Thread.Sleep(100); }
