@@ -3,6 +3,9 @@
 A small Windows program that stops a Bluetooth amplifier from going silent when you pause one of two
 playing videos.
 
+[![CI](https://github.com/qqubica/avrcp-takeover/actions/workflows/ci.yml/badge.svg)](https://github.com/qqubica/avrcp-takeover/actions/workflows/ci.yml)
+License: [MIT](LICENSE)
+
 ## The problem
 
 1. A Windows PC sends its sound to a Bluetooth amplifier or speaker.
@@ -25,14 +28,19 @@ Bluetooth headphones.
 - It keeps its session the "current" one, which is the session that Windows reports to the amplifier.
 - Media keys, the Windows media panel and the remote of the amplifier still work. The program passes each
   press to the program that plays.
-- It changes nothing in Windows: no service, no driver, no admin rights. It runs only while the amplifier
+- It changes nothing in Windows: no service, no driver, no admin rights. It acts only while the amplifier
   is connected and another program has a media session.
+
+Details: [docs/how-it-works.md](docs/how-it-works.md). The undocumented Windows behavior that it depends on:
+[docs/windows-internals.md](docs/windows-internals.md).
 
 ## Status
 
-- Tested with fake media sessions only. **Not yet confirmed with the amplifier.**
-- Windows 11 (build 26300). It depends on Windows behavior that Microsoft does not document. The facts
-  and how they were found are in `CLAUDE.md`.
+- **Early.** Tested with fake media sessions. Not yet confirmed to stop the mute on a real amplifier.
+- Windows 11 (build 26300). It depends on Windows behavior that Microsoft does not document, so a Windows
+  update can break it.
+- Please report your result, good or bad, with the
+  [device report form](https://github.com/qqubica/avrcp-takeover/issues/new?template=device-report.yml).
 
 ## Alternative without this program
 
@@ -41,32 +49,39 @@ Chrome then has no media session in Windows, so Windows has no "paused" from Chr
 of Chrome videos with media keys, the media panel and the amplifier remote. Firefox has the same setting:
 `media.hardwaremediakeys.enabled = false` in `about:config`.
 
-## Use
+## Install
 
-1. Build: `powershell -ExecutionPolicy Bypass -File build.ps1`
+You need Windows 10 or 11 and the
+[.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). To build, you need the
+.NET 8 SDK.
+
+1. Build: `powershell -ExecutionPolicy Bypass -File build.ps1` (it also runs the self-test)
 2. Install and start (no admin): `powershell -ExecutionPolicy Bypass -File install.ps1`
-   (another amplifier: add `-BtAddress <Bluetooth address>`)
+   - Without options, the program acts for any connected Bluetooth playback device.
+   - To limit it to one device: `install.ps1 -BtAddress <Bluetooth address, 12 hex digits>`
 3. Read the log: `%LOCALAPPDATA%\avrcp-takeover\proxy.log`
-4. Remove: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`
+4. Remove: `powershell -ExecutionPolicy Bypass -File uninstall.ps1` (`-Purge` also deletes the log and
+   the settings)
 
 The program starts with Windows (registry key `Run` of the user). It has no window.
 `avrcp-takeover.exe status` shows what it sees now.
 
-Settings: `%LOCALAPPDATA%\avrcp-takeover\settings.json`
+## Settings
 
-- `devices`: Bluetooth addresses of the amplifiers (a part of a playback device name works too).
-- `holdSeconds`: the state stays "playing" for this long after the last sound (default 5).
-- `takeCurrent`: `false` = do not make a new session to become the "current" one again.
-- `ignore`: programs whose media sessions the program does not look at, for example `"Spotify.exe"`.
+File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a change.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `devices` | Bluetooth addresses of the amplifiers. A part of a playback device name works too. Empty = any connected Bluetooth playback device. | `[]` |
+| `holdSeconds` | The state stays "playing" for this long after the last sound. | `5` |
+| `takeCurrent` | `false` = do not make a new session to become the "current" one again. | `true` |
+| `ignore` | Programs whose media sessions the program does not look at, for example `"Spotify.exe"`. | `[]` |
 
 ## What you see
 
-- The media panel of Windows shows one more entry (the copy of the title that plays).
+- The media panel of Windows shows one more entry (a copy of the title that plays).
 - Media keys and the buttons of the amplifier go to this program, and it passes them to the program that plays.
 
-## The first version
+## Contributing
 
-The version of 2026-12-03 (a SYSTEM helper that stopped the Windows service `BthAvctpSvc`) did not work:
-Windows removes the playback device of the amplifier when that service stops. If it is still installed, remove it
-in a PowerShell opened with "Run as administrator":
-`powershell -ExecutionPolicy Bypass -File uninstall.ps1 -OldVersion`
+Reports from other amplifiers, speakers and headphones help most. See [CONTRIBUTING.md](CONTRIBUTING.md).

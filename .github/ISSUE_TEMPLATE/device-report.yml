@@ -1,0 +1,45 @@
+name: Device report
+description: Tell whether the program works with your amplifier, speaker or headphones.
+labels: [device-report]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Make and model of the Bluetooth device.
+      placeholder: Denon PMA-150H
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Run `winver`.
+      placeholder: Windows 11 24H2, build 26100.1234
+    validations:
+      required: true
+  - type: dropdown
+    id: without
+    attributes:
+      label: Without the program, does the device go silent when you pause one of two playing videos?
+      options: ["Yes", "No", "Not tested"]
+    validations:
+      required: true
+  - type: dropdown
+    id: with
+    attributes:
+      label: With the program running, does the device stay on?
+      options: ["Yes, always", "Sometimes it still goes silent", "No, it still goes silent", "The program causes another problem"]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What you did and what you heard. Which browser or player.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The part of %LOCALAPPDATA%\avrcp-takeover\proxy.log around the test. It contains media titles; remove them if you want.
+      render: text

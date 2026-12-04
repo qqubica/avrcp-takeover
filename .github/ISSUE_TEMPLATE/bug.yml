@@ -1,0 +1,27 @@
+name: Bug
+description: The program does something wrong (not about whether your device goes silent; use the device report for that).
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `avrcp-takeover.exe status`
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The part of %LOCALAPPDATA%\avrcp-takeover\proxy.log around the problem.
+      render: text
