@@ -51,9 +51,8 @@ of Chrome videos with media keys, the media panel and the amplifier remote. Fire
 
 ## Install
 
-You need Windows 10 or 11 and the
-[.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). To build, you need the
-.NET 8 SDK.
+You need Windows 11 (Windows 10 is not tested) and the
+[.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). To build, you need the .NET 8 SDK.
 
 1. Build: `powershell -ExecutionPolicy Bypass -File build.ps1` (it also runs the self-test)
 2. Install and start (no admin): `powershell -ExecutionPolicy Bypass -File install.ps1`

@@ -1,7 +1,7 @@
 # Installs avrcp-takeover for this user and starts it. No admin rights needed.
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-BtAddress <12 hex digits>]
 # Without -BtAddress the program acts for any connected Bluetooth playback device.
-# The program needs the .NET 8 Desktop Runtime (https://dotnet.microsoft.com/download/dotnet/8.0).
+# The program needs the .NET 8 Runtime (https://dotnet.microsoft.com/download/dotnet/8.0).
 param([string]$BtAddress = '')
 $ErrorActionPreference = 'Stop'
 

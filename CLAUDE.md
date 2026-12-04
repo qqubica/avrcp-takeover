@@ -2,7 +2,9 @@
 
 Own git repository: `qqubica/avrcp-takeover`, **public on GitHub, MIT license** (open-sourced 2026-12-04).
 Commit in this folder; the workspace root ignores it. The commits from before 2026-12-03 were copied from the
-workspace history with new hashes. Everything here is public: no personal data in files or commits.
+workspace history with new hashes. Everything here is public. Rule: put no new personal data in files or
+commits. (The public history already has Kuba's commit email and the Bluetooth address of his amplifier;
+a rewrite of history is Kuba's decision.)
 
 A Windows program that stops a Bluetooth amplifier from muting when one of two playing videos pauses. Made
 for Kuba's Denon PMA-150H.
