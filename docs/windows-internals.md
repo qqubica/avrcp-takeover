@@ -89,8 +89,9 @@ What follows from 1 and 2: the play state "playing" alone is not enough after th
 after a real stop of the sound (1, and possibly 2) or after the state went to "paused" and back (possibly 2).
 It is not known which of the two the amplifier needs. Answer 3 gives both.
 
-A change of the own state alone, while the video plays on, cannot work: a session that plays takes "current"
-from an own session that does not play in less than 16 ms, so the amplifier gets "playing" again.
+A change of the own state alone, while the video plays on, is not tried and not expected to work: a session
+that plays takes "current" from an own session that does not play in less than 16 ms. It is not known whether
+the amplifier gets "paused" in that moment.
 
 ### The current session just after the connection
 

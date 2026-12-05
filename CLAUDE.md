@@ -53,8 +53,14 @@ keeps it the current session. It changes nothing in Windows. The project name co
 - Not known: what the amplifier needs after its "stop" (a real stop of the sound, a "paused" state, or both).
   Ask Kuba at which moment the sound came back on 2026-12-05: at about 12:58:33 (a short sound, video paused)
   or at 12:58:47 (he played the video).
-- An `UNGUARDED` line means that the own session was not current and the "stop" can have gone to Chrome
-  directly. Then the program cannot answer it, and the tries to become current must get better.
+- During the pause of 3 s the paused session of the other program can become the current one (seen in the
+  test). So the own session is not current from the "stop" until the next retake, about 4.5 s in all. A second
+  "stop" of the amplifier in that time goes to Chrome, and the program does not see it. These lines after a
+  connection mean that case, and not a fault in the answer: `no paused session to play again`, and
+  `UNGUARDED` after a `button Stop` line.
+- An `UNGUARDED` line without a `button Stop` line before it means that the own session was not current and
+  the "stop" can have gone to Chrome directly. Then the program cannot answer it, and the tries to become
+  current must get better.
 - Idea, not tried: the "stop" came when the own session was current 0.2 s after the connection (4 of 4), and
   not when it became current after 2.4 and 2.9 s (2 of 2). If the cause is on the PC side, a late own session
   can prevent the "stop". Risk: without the own session, a "stop" goes to Chrome directly.
@@ -75,6 +81,8 @@ keeps it the current session. It changes nothing in Windows. The project name co
 2026-12-05, 13:22: the first design looks removed. `C:\Program Files\avrcp-takeover` does not exist, and no
 scheduled task `AvrcpTakeoverAgent` or `AvrcpTakeoverBroker` is visible. This was checked without admin
 rights, and it is not recorded who removed them. Until 2026-12-05 the notes said that both were still installed.
+A query without admin rights can miss a task that an admin made. If the tasks still exist, remove them in an
+elevated PowerShell: `uninstall.ps1 -OldVersion`.
 
 The rule stays: **do not make `%LOCALAPPDATA%\avrcp-takeover\config.json` with a device.** The agent of the
 first design reads that file. The new program reads `settings.json` for this reason.
