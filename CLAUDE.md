@@ -27,17 +27,27 @@ keeps it the current session. It changes nothing in Windows. The project name co
   pre-release zip when a `v*` tag is pushed. **No tag yet, on purpose:** do not release before the program
   is confirmed with a real amplifier.
 
-## Status (2026-12-04)
+## Status (2026-12-05)
 
 - Installed for Kuba's user and running. The installed copy is built from commit `12c92b3` (16:02,
-  2026-12-03). The changes of 2026-12-04 (auto-detection of Bluetooth devices, docs) are **not** installed:
-  the amplifier was connected and in use. Kuba's `settings.json` names his device, so the new
-  auto-detection does not change his case. Reinstall with `install.ps1` only while the amplifier is off.
+  2026-12-03). The changes of 2026-12-04 (auto-detection of Bluetooth devices, docs) and of 2026-12-05 (the
+  "stop" guard) are **not** installed: the amplifier was connected and in use. Reinstall with `install.ps1`
+  only while the amplifier is off. `dist\` has the build of 2026-12-05.
 - Tested with fake sessions only. **NOT confirmed with the amplifier.** Not reviewed by Kuba.
 - 2026-12-04: `status` showed the own session as current while Chrome played to the amplifier.
+- 2026-12-05: Kuba reported that a video stops less than 1 s after its sound starts when the amplifier
+  connects. The log shows a `Stop` button press about 10 s after 3 of 4 connections, and the program passed it
+  on. Fix in the code (`ConnectGuard`, selftest only): the program drops a "stop" in the first 20 s after the
+  connection. Facts in `docs/windows-internals.md`, section "Seen with a real amplifier".
 
 ## Open points for the first real use
 
+- After the reinstall: does the video keep playing when the amplifier connects? The log must show
+  `button Stop: not passed on`. An `UNGUARDED` line means that the own session was not current and the "stop"
+  can have gone to Chrome directly. Then the guard cannot help, and the tries to become current must get better.
+- Not known: does the amplifier send "stop" without this program too? One connection with the program stopped
+  and a video playing answers this. If it does, the fault is not made by the program.
+- Not known: why new sessions did not become current just after the connection on 2026-12-05 (3 tries).
 - Does the amplifier stay on when one of two videos pauses? Read `%LOCALAPPDATA%\avrcp-takeover\proxy.log`.
 - Compare the `EXPOSED` and `WARNING` lines with the moments at which Kuba heard a gap. If the amplifier
   mutes at `EXPOSED` moments, shorten the wait in `RetakePolicy` (1.2 s) or find the "in interaction" call.

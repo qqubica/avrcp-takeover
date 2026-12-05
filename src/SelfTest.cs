@@ -25,7 +25,7 @@ public static class SelfTest
         Check("sound returns at once", logic.Decide(t0.AddSeconds(10), true, false, true) == Playing);
 
         // When to make a new session to become "current" again.
-        var retake = new RetakePolicy(waitSeconds: 1.2, gapSeconds: 2.5, slowGapSeconds: 30);
+        var retake = new RetakePolicy(waitSeconds: 1.2, gapSeconds: 2.5, slowGapSeconds: 30, fastTries: 3);
         Check("retake: own is current", !retake.Due(t0, ownPlays: true, ownIsCurrent: true));
         Check("retake: not at once", !retake.Due(t0.AddSeconds(1), true, false));
         Check("retake: not before the wait ends", !retake.Due(t0.AddSeconds(2), true, false));
@@ -38,6 +38,28 @@ public static class SelfTest
         Check("retake: success resets", !retake.Due(t0.AddSeconds(39), true, true) && retake.TriesWithoutSuccess == 0);
         Check("retake: not while own is paused", !retake.Due(t0.AddSeconds(60), ownPlays: false, ownIsCurrent: false));
         Check("retake: wait starts when own plays", !retake.Due(t0.AddSeconds(61), true, false) && retake.Due(t0.AddSeconds(62.3), true, false));
+        // The own session is removed and made again (the amplifier connects again, or a video starts again).
+        var again = new RetakePolicy(1.2, 2.5, 30, fastTries: 3);
+        for (double s = 0; s < 10; s += 0.1) again.Due(t0.AddSeconds(s), true, false);
+        Check("retake: 3 tries in 10 s", again.TriesWithoutSuccess == 3);
+        again.Reset();
+        Check("retake: reset clears the tries", again.TriesWithoutSuccess == 0);
+        Check("retake: full wait after a reset", !again.Due(t0.AddSeconds(70), true, false) && !again.Due(t0.AddSeconds(71), true, false));
+        Check("retake: fast try after a reset", again.Due(t0.AddSeconds(71.3), true, false) && again.TriesWithoutSuccess == 1);
+        var standard = new RetakePolicy();
+        for (double s = 0; s < 21; s += 0.1) standard.Due(t0.AddSeconds(s), true, false);
+        Check("retake: 8 fast tries in 21 s", standard.TriesWithoutSuccess == 8);
+        for (double s = 21; s < 45; s += 0.1) standard.Due(t0.AddSeconds(s), true, false);
+        Check("retake: rare after 8 tries", standard.TriesWithoutSuccess == 8);
+
+        // The "stop" that the amplifier sends by itself after it connects.
+        Check("connect guard: stop 10 s after the connection is dropped", ConnectGuard.Drops(RemoteButton.Stop, 10.1, 20));
+        Check("connect guard: stop at the connection is dropped", ConnectGuard.Drops(RemoteButton.Stop, 0, 20));
+        Check("connect guard: stop after the guard is passed on", !ConnectGuard.Drops(RemoteButton.Stop, 20, 20));
+        Check("connect guard: pause is passed on", !ConnectGuard.Drops(RemoteButton.Pause, 10, 20));
+        Check("connect guard: play is passed on", !ConnectGuard.Drops(RemoteButton.Play, 10, 20));
+        Check("connect guard: 0 turns the guard off", !ConnectGuard.Drops(RemoteButton.Stop, 0, 0));
+        Check("connect guard: connection time not known", !ConnectGuard.Drops(RemoteButton.Stop, double.MaxValue, 20));
 
         // Where a button press goes.
         Check("button: no session", ButtonRouter.Route(RemoteButton.Pause, Array.Empty<PlayStatus>()) == (-1, ButtonAction.None));

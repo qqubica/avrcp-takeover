@@ -7,6 +7,12 @@
   Before, it did nothing. The installer no longer writes a fixed Bluetooth address.
 - `tools/session-lab` stops when any Bluetooth playback device is connected (before: one fixed address).
 - `build.ps1` finds `dotnet` in `PATH`.
+- A "stop" press in the first 20 s after the amplifier connects is not passed on (new setting
+  `ignoreStopSeconds`). The Denon PMA-150H can send "stop" about 10 s after it connects, and the program passed
+  it to the video that played. New log line `UNGUARDED` for a stop that the program could not see.
+- The tries to become the "current" session start again when the own session is removed. Before, the first
+  try for a new own session could come at once and fail, and the next try came 30 s later. Fast tries: 8
+  (before: 3).
 
 ## Second design (2026-12-03)
 

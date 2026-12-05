@@ -10,7 +10,8 @@ One exe (C#, .NET 8, no packages, no admin rights):
 
 - `run`: the program. One instance for each user (mutex). It starts from the `Run` registry key of the user.
   The installer puts it in `%LOCALAPPDATA%\Programs\avrcp-takeover`.
-- `selftest`: 27 checks of the rules (`MediaLogic`, `RetakePolicy`, `ButtonRouter`), without Windows media.
+- `selftest`: 40 checks of the rules (`MediaLogic`, `RetakePolicy`, `ConnectGuard`, `ButtonRouter`), without
+  Windows media.
 - `status`: what the program sees now.
 
 Source files in `src/`:
@@ -19,7 +20,7 @@ Source files in `src/`:
 | --- | --- |
 | `Program.cs` | The three commands. |
 | `Proxy.cs` | The settings (`Config`) and the main loop (`Proxy.Run`). |
-| `Logic.cs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `ButtonRouter`. |
+| `Logic.cs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `ConnectGuard`, `ButtonRouter`. |
 | `OwnSession.cs` | The own media session (`SystemMediaTransportControls` of a `MediaPlayer`). |
 | `Sessions.cs` | The sessions of other programs (`GlobalSystemMediaTransportControlsSessionManager`). |
 | `Sound.cs` | Finds the playback device of the amplifier and reads its peak meter. |
@@ -41,10 +42,16 @@ The loop runs each 100 ms (`Proxy.Run`).
 3. The state of the own session is "playing" when sound goes to the amplifier (peak meter, hold 5 s) or
    another session plays. Else it is "paused".
 4. The own session is not the current one for 1.2 s while it plays: the program makes a **new** own session.
-   Only a new session takes "current" from a session that still plays.
+   Only a new session takes "current" from a session that still plays. If the new session does not become
+   current, the program tries again each 2.5 s. After 8 tries it tries each 30 s. The count starts again when
+   the own session is removed.
 5. A button press on the own session (media key, media panel, amplifier remote) goes to another session
    (`ButtonRouter`). If a session plays, it gets "pause". If no session plays, the session that played last
    gets "play" or "pause".
+6. A "stop" press in the first 20 s after the amplifier connects goes nowhere (`ConnectGuard`, setting
+   `ignoreStopSeconds`). The Denon PMA-150H can send "stop" by itself about 10 s after it connects (3 of 4 connections). Without this
+   rule the video stops just after its sound starts on the amplifier. The 20 s start when the playback device
+   of the amplifier becomes active. There is no guard for a device that was connected before the program started.
 
 ## The log
 
@@ -57,6 +64,13 @@ The log is `%LOCALAPPDATA%\avrcp-takeover\proxy.log`. Two kinds of lines show th
   16 ms, which the poll cannot see. It is not known whether the amplifier gets "paused" in that moment.
 
 A log without these lines does not prove that the amplifier got no "paused".
+
+Two kinds of lines belong to the "stop" that the amplifier sends after it connects:
+
+- `button Stop: not passed on, the amplifier connected 10.1 s ago`: the program dropped the press.
+- `UNGUARDED a session stopped ... after the amplifier connected`: a session of another program stopped in
+  the first 20 s, and the own session was not the current one. The program cannot see or drop a press that
+  goes to another session. The line also appears when you pause the video yourself in that time.
 
 ## Not done on purpose
 

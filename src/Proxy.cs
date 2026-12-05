@@ -13,6 +13,8 @@ public sealed class Config
     public double HoldSeconds { get; set; } = 5;
     /// <summary>true = make a new session when another playing session is the "current" one for longer than a moment.</summary>
     public bool TakeCurrent { get; set; } = true;
+    /// <summary>A "stop" press in this many seconds after the amplifier connects is not passed on. 0 = pass each press on.</summary>
+    public double IgnoreStopSeconds { get; set; } = 20;
     /// <summary>Programs whose media sessions the program does not look at (the name that the log shows, for example "Spotify.exe").</summary>
     public string[] Ignore { get; set; } = Array.Empty<string>();
 
@@ -46,6 +48,8 @@ public sealed class Proxy
     readonly RetakePolicy _retake = new();
     volatile SessionSnapshot _snapshot = SessionSnapshot.Empty;
     volatile bool _stop;
+    // UTC ticks of the moment at which the amplifier connected. 0 = not known (it was connected before the program started).
+    long _connectedTicks;
     OwnSession? _own;
 
     public Proxy(Config config)
@@ -63,9 +67,16 @@ public sealed class Proxy
         return null;
     }
 
+    /// <summary>Seconds since the amplifier connected. A very large number when the moment is not known.</summary>
+    double SecondsSinceConnect(DateTime now)
+    {
+        long ticks = Volatile.Read(ref _connectedTicks);
+        return ticks == 0 ? double.MaxValue : (now - new DateTime(ticks, DateTimeKind.Utc)).TotalSeconds;
+    }
+
     public int Run()
     {
-        Log.Write($"start, devices: {Config.Describe(_config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}");
+        Log.Write($"start, devices: {Config.Describe(_config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}, ignore stop {_config.IgnoreStopSeconds} s after connect");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { _stop = true; _own?.Dispose(); };
 
         string? endpoint = null;
@@ -74,6 +85,7 @@ public sealed class Proxy
         DateTime? faultSince = null;
         string loggedCurrent = "", loggedSessions = "";
         SessionSnapshot? previous = null;
+        bool otherPlayed = false, ownWasCurrent = false;
         while (!_stop)
         {
             var now = DateTime.UtcNow;
@@ -82,13 +94,16 @@ public sealed class Proxy
                 nextEndpointCheck = now.AddSeconds(1);
                 string? found = FindEndpoint();
                 if (found != endpoint || !endpointKnown) Log.Write(found != null ? "the amplifier is connected, playback device " + found : "the amplifier is not connected");
+                // A device that is there at the first check was connected before the program started: no guard then.
+                if (found != null && found != endpoint) Volatile.Write(ref _connectedTicks, endpointKnown ? now.Ticks : 0);
                 endpoint = found;
                 endpointKnown = true;
             }
             if (endpoint == null)
             {
                 Drop("the amplifier is not connected");
-                faultSince = null; loggedCurrent = ""; loggedSessions = ""; previous = null;
+                _retake.Reset();
+                faultSince = null; loggedCurrent = ""; loggedSessions = ""; previous = null; otherPlayed = false; ownWasCurrent = false;
                 Thread.Sleep(500);
                 continue;
             }
@@ -103,10 +118,20 @@ public sealed class Proxy
             string sessions = snapshot.Describe();
             if (sessions != loggedSessions) { loggedSessions = sessions; Log.Write("sessions of other programs: " + sessions); }
 
+            // A "stop" from the amplifier goes to the current session. When that is not the own session, the program
+            // cannot see the press and cannot drop it. This line shows the moments at which that can have happened.
+            bool ownIsCurrent = _watcher.IsOwn(snapshot.CurrentId);
+            double sinceConnect = SecondsSinceConnect(now);
+            if (otherPlayed && !snapshot.AnyPlaying && !ownWasCurrent && sinceConnect < _config.IgnoreStopSeconds)
+                Log.Write($"UNGUARDED a session stopped {sinceConnect:0.0} s after the amplifier connected, and the own session was not the current one; a \"stop\" from the amplifier can be the cause");
+            otherPlayed = snapshot.AnyPlaying;
+            ownWasCurrent = ownIsCurrent;
+
             // Without a session of another program, Windows has no "paused" to send. Then the program stays out.
             if (snapshot.Others.Count == 0)
             {
                 Drop("no other program has a media session");
+                _retake.Reset();
                 faultSince = null; loggedCurrent = ""; previous = null;
                 Thread.Sleep(100);
                 continue;
@@ -133,7 +158,6 @@ public sealed class Proxy
                 if (m != null && !m.SameText(_own.Metadata)) _own.SetMetadata(m);
             }
 
-            bool ownIsCurrent = _watcher.IsOwn(snapshot.CurrentId);
             // The poll is slower than Windows: a paused session stays "current" for less than 16 ms when the own
             // session plays, so the WARNING below cannot see it. This line counts each time that it can have happened.
             if (!ReferenceEquals(snapshot, previous))
@@ -185,6 +209,12 @@ public sealed class Proxy
     /// <summary>A media key, the media panel of Windows or a button of the amplifier. The press goes to the program that plays.</summary>
     void OnButton(RemoteButton button)
     {
+        double sinceConnect = SecondsSinceConnect(DateTime.UtcNow);
+        if (ConnectGuard.Drops(button, sinceConnect, _config.IgnoreStopSeconds))
+        {
+            Log.Write($"button {button}: not passed on, the amplifier connected {sinceConnect:0.0} s ago");
+            return;
+        }
         var snapshot = _snapshot;
         var (index, action) = ButtonRouter.Route(button, snapshot.Others.Select(o => o.Status).ToList());
         if (index < 0 || action == ButtonAction.None) { Log.Write($"button {button}: nothing to do"); return; }

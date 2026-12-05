@@ -24,21 +24,31 @@ public sealed class MediaLogic
 /// <summary>
 /// Decides when the program makes a new session to become the "current" session of Windows again.
 /// Windows keeps a playing session as "current" until that session stops, so the program must ask
-/// while the other session still plays. After 3 tries without success the tries become rare.
+/// while the other session still plays. After some tries without success (8, about 20 s) the tries become rare.
 /// </summary>
 public sealed class RetakePolicy
 {
     readonly TimeSpan _wait, _gap, _slowGap;
+    readonly int _fastTries;
     DateTime? _notCurrentSince;
     DateTime _lastTry = DateTime.MinValue;
 
     public int TriesWithoutSuccess { get; private set; }
 
-    public RetakePolicy(double waitSeconds = 1.2, double gapSeconds = 2.5, double slowGapSeconds = 30)
+    public RetakePolicy(double waitSeconds = 1.2, double gapSeconds = 2.5, double slowGapSeconds = 30, int fastTries = 8)
     {
         _wait = TimeSpan.FromSeconds(waitSeconds);
         _gap = TimeSpan.FromSeconds(gapSeconds);
         _slowGap = TimeSpan.FromSeconds(slowGapSeconds);
+        _fastTries = fastTries;
+    }
+
+    /// <summary>Call this when the own session is removed. The next own session starts with a full wait and fast tries.</summary>
+    public void Reset()
+    {
+        _notCurrentSince = null;
+        _lastTry = DateTime.MinValue;
+        TriesWithoutSuccess = 0;
     }
 
     /// <summary>Call this at each poll. Returns true when the program must make a new session now.</summary>
@@ -48,11 +58,24 @@ public sealed class RetakePolicy
         if (!ownPlays || ownIsCurrent) { _notCurrentSince = null; return false; }
         _notCurrentSince ??= now;
         if (now - _notCurrentSince.Value < _wait) return false;
-        if (now - _lastTry < (TriesWithoutSuccess >= 3 ? _slowGap : _gap)) return false;
+        if (now - _lastTry < (TriesWithoutSuccess >= _fastTries ? _slowGap : _gap)) return false;
         _lastTry = now;
         TriesWithoutSuccess++;
         return true;
     }
+}
+
+/// <summary>
+/// An amplifier can send "stop" by itself a few seconds after it connects (Denon PMA-150H: about 10 s after,
+/// in 3 of 4 connections in which the own session was current). The program does not pass that press on.
+/// If it did, the video would stop just after its sound starts on the amplifier.
+/// </summary>
+public static class ConnectGuard
+{
+    /// <param name="secondsSinceConnect">Time since the playback device of the amplifier became active.</param>
+    /// <param name="guardSeconds">Length of the guard. 0 = no guard.</param>
+    public static bool Drops(RemoteButton button, double secondsSinceConnect, double guardSeconds) =>
+        button == RemoteButton.Stop && secondsSinceConnect >= 0 && secondsSinceConnect < guardSeconds;
 }
 
 public enum RemoteButton { Play, Pause, Stop, Next, Previous, Other }

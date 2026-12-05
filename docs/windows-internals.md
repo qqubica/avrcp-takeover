@@ -37,10 +37,34 @@ again after a large Windows update.
   16 ms. This happened each time.
 - A session that starts to play takes "current" from a playing session in some runs and not in others.
 - These did **not** take "current" back: pause then play, "Changing" then play, play again, a Play command to
-  the own session. A **new** session that plays took it each time (9 of 9).
+  the own session. A **new** session that plays took it each time in the tests with fake sessions (9 of 9).
+  In real use it does not take it each time. See the next section.
 - A command to another session through the public API (`TryPauseAsync`) does not change the current session.
 - A new session of the same program replaces the old one in the list. For about 15 ms the list has neither.
 - Chrome can have two sessions with the same name `Chrome` (seen once).
+
+## Seen with a real amplifier (Denon PMA-150H, log of 2026-12-03 to 2026-12-05)
+
+- **The amplifier can send "stop" about 10 s after it connects.** The own session was current in 4
+  connections made while a video or a song played. In 3 of them, one `Stop` button press came 9.9, 10.4 and
+  10.7 s after the line "the amplifier is connected" of the program. Measured from audio event 65 (state 1),
+  two of these came after 10.8 and 10.9 s. No other button press is in the log of these days. The audio log
+  shows no device change at the moments of the "stop". It is not known why the amplifier sends it. Since
+  2026-12-05 the program does not pass this press on.
+- The fourth connection (2026-12-05, 09:25) got no "stop". It was different in the audio log: the playback
+  device of the amplifier went to state 8 and then to state 1 in 1.2 s, just after the PC started. The other
+  connections show only state 1. This is seen, and it is not known to be the cause.
+- In a fifth connection (2026-12-05, 10:08) the own session did not become current, so the program saw no press. The Chrome
+  session went from "playing" to absent 13.1 s after the playback device became active. A "stop" that went to
+  Chrome directly fits this, but it is not proven.
+- **A new session does not always take "current" just after the amplifier connects.** On 2026-12-05 three
+  new sessions in a row (1.2, 3.8 and 6.3 s after the connection) did not become current. In another
+  connection of that day the new session became current 1.2 s after it was made, not after 0.1 s. The cause
+  is not known. On 2026-12-03 and 2026-12-04 the first own session became current by itself 0.1 to 0.2 s
+  after the connection.
+- A new session that is made in the same second in which another session became current did not take
+  "current" (seen once, 20 ms after a Chrome session appeared). This fits the "whole seconds" rule above.
+- In normal use a new session took "current" in 0.1 s (each time in the log, away from the two cases above).
 
 ## Do not stop or disable BthAvctpSvc
 

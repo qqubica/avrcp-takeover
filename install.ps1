@@ -23,7 +23,7 @@ $folder = Join-Path $env:LOCALAPPDATA 'avrcp-takeover'
 $settings = Join-Path $folder 'settings.json'
 if (-not (Test-Path $settings)) {
   New-Item -ItemType Directory -Force $folder | Out-Null
-  [ordered]@{ devices = @($BtAddress | Where-Object { $_ }); holdSeconds = 5; takeCurrent = $true; ignore = @() } | ConvertTo-Json | Set-Content $settings -Encoding utf8
+  [ordered]@{ devices = @($BtAddress | Where-Object { $_ }); holdSeconds = 5; takeCurrent = $true; ignoreStopSeconds = 20; ignore = @() } | ConvertTo-Json | Set-Content $settings -Encoding utf8
 }
 
 # Start with Windows (for this user) and start now.
