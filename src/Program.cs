@@ -1,6 +1,7 @@
 using AvrcpTakeover;
 
 // avrcp-takeover run [--settings <file>] [--log <file>]   the program (no window); one instance for each user
+//     --connected-now   for tests: the device that is there at the start counts as connected at the start
 // avrcp-takeover selftest                                 checks the rules, no Bluetooth
 // avrcp-takeover status                                   shows what the program sees now
 string mode = args.Length > 0 ? args[0] : "";
@@ -19,7 +20,7 @@ switch (mode)
         if (!first) { Log.Write("a second start: the program runs already, exit"); return 0; }
         // Windows shows this name as the owner of the session, and the program finds its own session by it.
         Native.SetCurrentProcessExplicitAppUserModelID(Proxy.OwnId);
-        try { return new Proxy(Config.Load(Option("--settings", Config.DefaultPath))).Run(); }
+        try { return new Proxy(Config.Load(Option("--settings", Config.DefaultPath)), args.Contains("--connected-now")).Run(); }
         catch (Exception e) { Log.Write("crashed: " + e); return 3; }
     }
     case "selftest":

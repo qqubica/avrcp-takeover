@@ -29,6 +29,22 @@ Recipe (a wired output takes the place of the amplifier):
 For button tests, add `"ignore": ["Chrome", "Spotify.exe"]` to the settings. Else the press goes to a real
 video or song.
 
+### The answer to the "stop" of the amplifier
+
+The program answers a "stop" only in the first 20 s after the device connects. A wired output does not
+connect, so the test uses the option `--connected-now`: the device that is there at the start counts as
+connected at the start.
+
+1. Write a settings file as above, with `"ignore": ["Chrome", "Spotify.exe"]`. No tone is necessary.
+2. Stop the installed copy, then run
+   `avrcp-takeover.exe run --settings <file> --log <file> --connected-now`.
+3. In the next 10 s: `SessionLab session exp.chrome "FAKE REACT" "P,3,JT:avrcp-takeover,7"`
+   (`JT` sends "stop" to the own session, as the amplifier does).
+4. `SessionLab` must print `button Pause` and, 3 s later, `button Play`. The log must show
+   `button Stop: ... pause to exp.chrome, play again in 3 s`, then
+   `state Paused (answer to the "stop" of the amplifier)`, then `play again to exp.chrome ...`.
+5. Stop the test copy and start the installed copy again.
+
 ## Tests with a real amplifier
 
 Use the program normally and read `%LOCALAPPDATA%\avrcp-takeover\proxy.log` after it. Compare the

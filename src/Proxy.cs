@@ -13,8 +13,13 @@ public sealed class Config
     public double HoldSeconds { get; set; } = 5;
     /// <summary>true = make a new session when another playing session is the "current" one for longer than a moment.</summary>
     public bool TakeCurrent { get; set; } = true;
-    /// <summary>A "stop" press in this many seconds after the amplifier connects is not passed on. 0 = pass each press on.</summary>
-    public double IgnoreStopSeconds { get; set; } = 20;
+    /// <summary>
+    /// A "stop" press in this many seconds after the amplifier connects counts as a "stop" that the amplifier sent by itself.
+    /// The program answers it with a short pause. 0 = pass each press on.
+    /// </summary>
+    public double ConnectStopSeconds { get; set; } = 20;
+    /// <summary>The length of that pause (0.5 or more). After it, the program starts the paused sessions again.</summary>
+    public double ResumeAfterSeconds { get; set; } = 3;
     /// <summary>Programs whose media sessions the program does not look at (the name that the log shows, for example "Spotify.exe").</summary>
     public string[] Ignore { get; set; } = Array.Empty<string>();
 
@@ -46,16 +51,24 @@ public sealed class Proxy
     readonly SoundMeter _meter = new();
     readonly MediaLogic _logic;
     readonly RetakePolicy _retake = new();
+    readonly StopAnswer _answer;
+    // Shorter than this, the "pause" does not show in the list of sessions before the "play" is due.
+    readonly double _resumeAfter;
+    // For tests: the device that is there at the first check counts as connected at that moment.
+    readonly bool _connectedNow;
     volatile SessionSnapshot _snapshot = SessionSnapshot.Empty;
     volatile bool _stop;
     // UTC ticks of the moment at which the amplifier connected. 0 = not known (it was connected before the program started).
     long _connectedTicks;
     OwnSession? _own;
 
-    public Proxy(Config config)
+    public Proxy(Config config, bool connectedNow = false)
     {
         _config = config;
+        _connectedNow = connectedNow;
         _logic = new MediaLogic(config.HoldSeconds);
+        _resumeAfter = Math.Max(0.5, config.ResumeAfterSeconds);
+        _answer = new StopAnswer(_resumeAfter);
         _watcher = new SessionWatcher(OwnId, config.Ignore);
     }
 
@@ -76,7 +89,7 @@ public sealed class Proxy
 
     public int Run()
     {
-        Log.Write($"start, devices: {Config.Describe(_config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}, ignore stop {_config.IgnoreStopSeconds} s after connect");
+        Log.Write($"start, devices: {Config.Describe(_config.Devices)}, hold {_config.HoldSeconds} s, take current {_config.TakeCurrent}, answer stop {_config.ConnectStopSeconds} s after connect, play again after {_resumeAfter} s");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { _stop = true; _own?.Dispose(); };
 
         string? endpoint = null;
@@ -95,7 +108,8 @@ public sealed class Proxy
                 string? found = FindEndpoint();
                 if (found != endpoint || !endpointKnown) Log.Write(found != null ? "the amplifier is connected, playback device " + found : "the amplifier is not connected");
                 // A device that is there at the first check was connected before the program started: no guard then.
-                if (found != null && found != endpoint) Volatile.Write(ref _connectedTicks, endpointKnown ? now.Ticks : 0);
+                if (found != null && found != endpoint) Volatile.Write(ref _connectedTicks, endpointKnown || _connectedNow ? now.Ticks : 0);
+                if (found != endpoint) _answer.Reset();
                 endpoint = found;
                 endpointKnown = true;
             }
@@ -122,10 +136,34 @@ public sealed class Proxy
             // cannot see the press and cannot drop it. This line shows the moments at which that can have happened.
             bool ownIsCurrent = _watcher.IsOwn(snapshot.CurrentId);
             double sinceConnect = SecondsSinceConnect(now);
-            if (otherPlayed && !snapshot.AnyPlaying && !ownWasCurrent && sinceConnect < _config.IgnoreStopSeconds)
+            if (otherPlayed && !snapshot.AnyPlaying && !ownWasCurrent && sinceConnect < _config.ConnectStopSeconds)
                 Log.Write($"UNGUARDED a session stopped {sinceConnect:0.0} s after the amplifier connected, and the own session was not the current one; a \"stop\" from the amplifier can be the cause");
             otherPlayed = snapshot.AnyPlaying;
             ownWasCurrent = ownIsCurrent;
+
+            // The answer to the "stop" of the amplifier: the own session says "paused" for a short time, then the
+            // sessions that the program paused get "play". The pause itself is sent in OnButton, without a wait.
+            var (phase, answerIds) = _answer.Step(now, snapshot.Others.Select(o => (o.Id, o.Status)).ToList());
+            switch (phase)
+            {
+                case AnswerPhase.Resume:
+                    foreach (string id in answerIds)
+                    {
+                        var target = snapshot.Others.First(o => o.Status == PlayStatus.Paused && string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
+                        bool ok = SessionWatcher.Send(target, ButtonAction.Play);
+                        Log.Write($"play again to {target.Id} after the \"stop\" of the amplifier{(ok ? "" : " (not accepted)")}");
+                    }
+                    if (answerIds.Count == 0) Log.Write("the pause after the \"stop\" of the amplifier ended; no paused session to play again");
+                    nextPoll = now; // see the new state at the next pass
+                    break;
+                case AnswerPhase.PlaysAgain:
+                    Log.Write($"{answerIds[0]} plays again before the pause ended; the program sends no \"play\"");
+                    break;
+                case AnswerPhase.TooLate:
+                    Log.Write("the pause after the \"stop\" of the amplifier ended too long ago; the program sends no \"play\"");
+                    break;
+            }
+            bool answering = phase == AnswerPhase.Hold;
 
             // Without a session of another program, Windows has no "paused" to send. Then the program stays out.
             if (snapshot.Others.Count == 0)
@@ -137,7 +175,9 @@ public sealed class Proxy
                 continue;
             }
 
-            var status = _logic.Decide(now, audible, snapshot.AnyPlaying, haveSession: true);
+            // During the answer the state is "paused", also when sound still plays. The sound from before does not count after it.
+            if (answering) _logic.Forget();
+            var status = answering ? PlayStatus.Paused : _logic.Decide(now, audible, snapshot.AnyPlaying, haveSession: true);
             if (_own == null)
             {
                 _own = new OwnSession(OnButton);
@@ -148,7 +188,7 @@ public sealed class Proxy
             else if (_own.Status != status)
             {
                 _own.SetStatus(status);
-                Log.Write($"state {status} (sound {(audible ? "yes" : "no")})");
+                Log.Write(answering ? "state Paused (answer to the \"stop\" of the amplifier)" : $"state {status} (sound {(audible ? "yes" : "no")})");
             }
 
             if (now >= nextMetadata)
@@ -209,13 +249,25 @@ public sealed class Proxy
     /// <summary>A media key, the media panel of Windows or a button of the amplifier. The press goes to the program that plays.</summary>
     void OnButton(RemoteButton button)
     {
-        double sinceConnect = SecondsSinceConnect(DateTime.UtcNow);
-        if (ConnectGuard.Drops(button, sinceConnect, _config.IgnoreStopSeconds))
-        {
-            Log.Write($"button {button}: not passed on, the amplifier connected {sinceConnect:0.0} s ago");
-            return;
-        }
+        var now = DateTime.UtcNow;
+        double sinceConnect = SecondsSinceConnect(now);
         var snapshot = _snapshot;
+        if (ConnectGuard.Covers(button, sinceConnect, _config.ConnectStopSeconds))
+        {
+            // The amplifier sent this "stop" by itself. The program obeys it for a short time (see StopAnswer).
+            // "Pause" and not "stop": "play" after "pause" is the pair that the media keys use. It is not known
+            // that each program starts a stopped session again.
+            var playing = snapshot.Others.Where(o => o.Status == PlayStatus.Playing).ToList();
+            if (_answer.Begin(now, playing.Select(o => o.Id)))
+            {
+                var sent = playing.Select(o => o.Id + (SessionWatcher.Send(o, ButtonAction.Pause) ? "" : " (not accepted)")).ToList();
+                Log.Write(sent.Count > 0
+                    ? $"button {button}: {sinceConnect:0.0} s after the amplifier connected; pause to {string.Join(", ", sent)}, play again in {_resumeAfter:0.#} s"
+                    : $"button {button}: {sinceConnect:0.0} s after the amplifier connected; no session plays, state Paused for {_resumeAfter:0.#} s");
+                return;
+            }
+            // This connection had its answer already: a normal press.
+        }
         var (index, action) = ButtonRouter.Route(button, snapshot.Others.Select(o => o.Status).ToList());
         if (index < 0 || action == ButtonAction.None) { Log.Write($"button {button}: nothing to do"); return; }
         var target = snapshot.Others[index];

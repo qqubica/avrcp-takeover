@@ -74,15 +74,17 @@ File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a
 | `devices` | Bluetooth addresses of the amplifiers. A part of a playback device name works too. Empty = any connected Bluetooth playback device. | `[]` |
 | `holdSeconds` | The state stays "playing" for this long after the last sound. | `5` |
 | `takeCurrent` | `false` = do not make a new session to become the "current" one again. | `true` |
-| `ignoreStopSeconds` | A "stop" press in this many seconds after the amplifier connects is not passed on. Some amplifiers send "stop" by themselves after they connect, and the video would stop. `0` = pass each press on. | `20` |
+| `connectStopSeconds` | A "stop" press in this many seconds after the amplifier connects gets a special answer: the program pauses what plays and starts it again by itself. Some amplifiers send "stop" by themselves after they connect, and the video would stay stopped. `0` = pass each press on. | `20` |
+| `resumeAfterSeconds` | The length of that pause (0.5 or more). | `3` |
 | `ignore` | Programs whose media sessions the program does not look at, for example `"Spotify.exe"`. | `[]` |
 
 ## What you see
 
 - The media panel of Windows shows one more entry (a copy of the title that plays).
 - Media keys and the buttons of the amplifier go to this program, and it passes them to the program that plays.
-- One exception: a "stop" in the first 20 s after the amplifier connects is not passed on (setting
-  `ignoreStopSeconds`).
+- One exception: a "stop" in the first 20 s after the amplifier connects. Some amplifiers send it by
+  themselves. The program then pauses what plays and starts it again after 3 s (settings `connectStopSeconds`
+  and `resumeAfterSeconds`). So the sound can pause for about 3 s, about 10 s after the amplifier connects.
 
 ## Contributing
 

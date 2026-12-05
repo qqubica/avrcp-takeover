@@ -10,8 +10,8 @@ One exe (C#, .NET 8, no packages, no admin rights):
 
 - `run`: the program. One instance for each user (mutex). It starts from the `Run` registry key of the user.
   The installer puts it in `%LOCALAPPDATA%\Programs\avrcp-takeover`.
-- `selftest`: 40 checks of the rules (`MediaLogic`, `RetakePolicy`, `ConnectGuard`, `ButtonRouter`), without
-  Windows media.
+- `selftest`: 63 checks of the rules (`MediaLogic`, `RetakePolicy`, `ConnectGuard`, `StopAnswer`,
+  `ButtonRouter`), without Windows media.
 - `status`: what the program sees now.
 
 Source files in `src/`:
@@ -20,7 +20,7 @@ Source files in `src/`:
 | --- | --- |
 | `Program.cs` | The three commands. |
 | `Proxy.cs` | The settings (`Config`) and the main loop (`Proxy.Run`). |
-| `Logic.cs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `ConnectGuard`, `ButtonRouter`. |
+| `Logic.cs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `ConnectGuard`, `StopAnswer`, `ButtonRouter`. |
 | `OwnSession.cs` | The own media session (`SystemMediaTransportControls` of a `MediaPlayer`). |
 | `Sessions.cs` | The sessions of other programs (`GlobalSystemMediaTransportControlsSessionManager`). |
 | `Sound.cs` | Finds the playback device of the amplifier and reads its peak meter. |
@@ -48,10 +48,21 @@ The loop runs each 100 ms (`Proxy.Run`).
 5. A button press on the own session (media key, media panel, amplifier remote) goes to another session
    (`ButtonRouter`). If a session plays, it gets "pause". If no session plays, the session that played last
    gets "play" or "pause".
-6. A "stop" press in the first 20 s after the amplifier connects goes nowhere (`ConnectGuard`, setting
-   `ignoreStopSeconds`). The Denon PMA-150H can send "stop" by itself about 10 s after it connects (3 of 4 connections). Without this
-   rule the video stops just after its sound starts on the amplifier. The 20 s start when the playback device
-   of the amplifier becomes active. There is no guard for a device that was connected before the program started.
+6. A "stop" press in the first 20 s after the amplifier connects gets a special answer (`ConnectGuard`,
+   `StopAnswer`, settings `connectStopSeconds` and `resumeAfterSeconds`). The Denon PMA-150H can send "stop"
+   by itself about 10 s after it connects (4 of 6 connections). The program then does what a phone does:
+   - It sends "pause" to each session that plays.
+   - The own session says "paused" at once, without the hold of 5 s.
+   - After 3 s it sends "play" to each session that it paused and that is still paused.
+   - If one of these sessions plays again before the 3 s end, the program sends nothing.
+
+   You hear a pause of about 3 s, about 10 s after the amplifier connects. Each connection gets one answer:
+   a second "stop" in the same connection is a normal press. The 20 s start when the playback device of the
+   amplifier becomes active. There is no answer for a device that was connected before the program started.
+
+   Two simpler answers failed. When the program passed the "stop" on, the video stayed stopped. When the
+   program dropped the "stop", the video played on and the amplifier was silent. The facts are in
+   [windows-internals.md](windows-internals.md), section "What the amplifier does after its stop".
 
 ## The log
 
@@ -65,12 +76,18 @@ The log is `%LOCALAPPDATA%\avrcp-takeover\proxy.log`. Two kinds of lines show th
 
 A log without these lines does not prove that the amplifier got no "paused".
 
-Two kinds of lines belong to the "stop" that the amplifier sends after it connects:
+These lines belong to the "stop" that the amplifier sends after it connects:
 
-- `button Stop: not passed on, the amplifier connected 10.1 s ago`: the program dropped the press.
+- `button Stop: 10.2 s after the amplifier connected; pause to Chrome, play again in 3 s`: the answer started.
+- `state Paused (answer to the "stop" of the amplifier)`: the own session says "paused" for the 3 s.
+- `play again to Chrome after the "stop" of the amplifier`: the answer ended, and the video plays again.
+- `Chrome plays again before the pause ended; the program sends no "play"`: you or the web page started the
+  video in the 3 s.
+- `the pause after the "stop" of the amplifier ended; no paused session to play again`: no session played at
+  the "stop", or the paused session went away.
 - `UNGUARDED a session stopped ... after the amplifier connected`: a session of another program stopped in
-  the first 20 s, and the own session was not the current one. The program cannot see or drop a press that
-  goes to another session. The line also appears when you pause the video yourself in that time.
+  the first 20 s, and the own session was not the current one. The program cannot see a press that goes to
+  another session, so it cannot answer it. The line also appears when you pause the video yourself in that time.
 
 ## Not done on purpose
 

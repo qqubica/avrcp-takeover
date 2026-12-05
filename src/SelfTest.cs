@@ -23,6 +23,9 @@ public static class SelfTest
         Check("silent but a session plays", logic.Decide(t0.AddSeconds(5), false, true, true) == Playing);
         Check("no session is stopped", logic.Decide(t0.AddSeconds(9), false, false, false) == Stopped);
         Check("sound returns at once", logic.Decide(t0.AddSeconds(10), true, false, true) == Playing);
+        logic.Forget();
+        Check("forget ends the hold", logic.Decide(t0.AddSeconds(10.1), false, false, true) == Paused);
+        Check("sound after forget plays", logic.Decide(t0.AddSeconds(10.2), true, false, true) == Playing);
 
         // When to make a new session to become "current" again.
         var retake = new RetakePolicy(waitSeconds: 1.2, gapSeconds: 2.5, slowGapSeconds: 30, fastTries: 3);
@@ -53,13 +56,54 @@ public static class SelfTest
         Check("retake: rare after 8 tries", standard.TriesWithoutSuccess == 8);
 
         // The "stop" that the amplifier sends by itself after it connects.
-        Check("connect guard: stop 10 s after the connection is dropped", ConnectGuard.Drops(RemoteButton.Stop, 10.1, 20));
-        Check("connect guard: stop at the connection is dropped", ConnectGuard.Drops(RemoteButton.Stop, 0, 20));
-        Check("connect guard: stop after the guard is passed on", !ConnectGuard.Drops(RemoteButton.Stop, 20, 20));
-        Check("connect guard: pause is passed on", !ConnectGuard.Drops(RemoteButton.Pause, 10, 20));
-        Check("connect guard: play is passed on", !ConnectGuard.Drops(RemoteButton.Play, 10, 20));
-        Check("connect guard: 0 turns the guard off", !ConnectGuard.Drops(RemoteButton.Stop, 0, 0));
-        Check("connect guard: connection time not known", !ConnectGuard.Drops(RemoteButton.Stop, double.MaxValue, 20));
+        Check("connect guard: stop 10 s after the connection", ConnectGuard.Covers(RemoteButton.Stop, 10.1, 20));
+        Check("connect guard: stop at the connection", ConnectGuard.Covers(RemoteButton.Stop, 0, 20));
+        Check("connect guard: stop after the guard is a normal press", !ConnectGuard.Covers(RemoteButton.Stop, 20, 20));
+        Check("connect guard: pause is a normal press", !ConnectGuard.Covers(RemoteButton.Pause, 10, 20));
+        Check("connect guard: play is a normal press", !ConnectGuard.Covers(RemoteButton.Play, 10, 20));
+        Check("connect guard: 0 turns the guard off", !ConnectGuard.Covers(RemoteButton.Stop, 0, 0));
+        Check("connect guard: connection time not known", !ConnectGuard.Covers(RemoteButton.Stop, double.MaxValue, 20));
+
+        // The answer to that "stop": pause what plays, say "paused", play again after 3 s.
+        static (string, PlayStatus)[] One(PlayStatus chrome) => new[] { ("Chrome", chrome) };
+        static bool Is((AnswerPhase Phase, IReadOnlyList<string> Ids) step, AnswerPhase phase, params string[] ids) =>
+            step.Phase == phase && step.Ids.SequenceEqual(ids);
+        var answer = new StopAnswer(3);
+        Check("answer: nothing before a stop", Is(answer.Step(t0, One(Playing)), AnswerPhase.Idle));
+        Check("answer: the first stop gets an answer", answer.Begin(t0, new[] { "Chrome" }));
+        Check("answer: hold while the pause does not show yet", Is(answer.Step(t0.AddSeconds(0.1), One(Playing)), AnswerPhase.Hold));
+        Check("answer: hold while paused", Is(answer.Step(t0.AddSeconds(0.3), One(Paused)), AnswerPhase.Hold));
+        Check("answer: hold until the end", Is(answer.Step(t0.AddSeconds(2.9), One(Paused)), AnswerPhase.Hold));
+        Check("answer: play again after 3 s", Is(answer.Step(t0.AddSeconds(3), One(Paused)), AnswerPhase.Resume, "Chrome"));
+        Check("answer: one time only", Is(answer.Step(t0.AddSeconds(3.1), One(Paused)), AnswerPhase.Idle));
+        Check("answer: a second stop in the same connection is a normal press", !answer.Begin(t0.AddSeconds(5), new[] { "Chrome" }));
+        answer.Reset();
+        Check("answer: a new connection gets an answer again", answer.Begin(t0.AddSeconds(60), new[] { "Chrome" }));
+        answer.Step(t0.AddSeconds(60.2), One(Paused));
+        Check("answer: the user plays it again", Is(answer.Step(t0.AddSeconds(61), One(Playing)), AnswerPhase.PlaysAgain, "Chrome"));
+        Check("answer: ended after that", Is(answer.Step(t0.AddSeconds(63.1), One(Paused)), AnswerPhase.Idle));
+        var refused = new StopAnswer(3);
+        refused.Begin(t0, new[] { "Chrome" });
+        Check("answer: pause not accepted, hold", Is(refused.Step(t0.AddSeconds(1), One(Playing)), AnswerPhase.Hold));
+        Check("answer: pause not accepted, no play", Is(refused.Step(t0.AddSeconds(3), One(Playing)), AnswerPhase.Resume));
+        var gone = new StopAnswer(3);
+        gone.Begin(t0, new[] { "Chrome" });
+        Check("answer: session went away, no play", Is(gone.Step(t0.AddSeconds(3), Array.Empty<(string, PlayStatus)>()), AnswerPhase.Resume));
+        var stopped = new StopAnswer(3);
+        stopped.Begin(t0, new[] { "Chrome" });
+        Check("answer: session stopped, no play", Is(stopped.Step(t0.AddSeconds(3), One(Stopped)), AnswerPhase.Resume));
+        var silent = new StopAnswer(3);
+        Check("answer: stop while no session plays", silent.Begin(t0, Array.Empty<string>()));
+        Check("answer: then hold", Is(silent.Step(t0.AddSeconds(1), One(Paused)), AnswerPhase.Hold));
+        Check("answer: then no play to a session that the program did not pause", Is(silent.Step(t0.AddSeconds(3), One(Paused)), AnswerPhase.Resume));
+        var late = new StopAnswer(3);
+        late.Begin(t0, new[] { "Chrome" });
+        Check("answer: too late after a sleep", Is(late.Step(t0.AddSeconds(5.1), One(Paused)), AnswerPhase.TooLate));
+        Check("answer: ended after too late", Is(late.Step(t0.AddSeconds(5.2), One(Paused)), AnswerPhase.Idle));
+        var two = new StopAnswer(3);
+        two.Begin(t0, new[] { "Chrome", "Spotify.exe" });
+        Check("answer: two sessions, the paused ones get play",
+            Is(two.Step(t0.AddSeconds(3), new[] { ("Spotify.exe", Paused), ("Chrome", Paused), ("Other", Paused) }), AnswerPhase.Resume, "Chrome", "Spotify.exe"));
 
         // Where a button press goes.
         Check("button: no session", ButtonRouter.Route(RemoteButton.Pause, Array.Empty<PlayStatus>()) == (-1, ButtonAction.None));

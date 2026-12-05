@@ -19,6 +19,9 @@ public sealed class MediaLogic
         if (now - _lastAudible < _hold || anySessionPlaying) return PlayStatus.Playing;
         return haveSession ? PlayStatus.Paused : PlayStatus.Stopped;
     }
+
+    /// <summary>Sound from before this moment does not count any more: the hold ends now.</summary>
+    public void Forget() => _lastAudible = DateTime.MinValue;
 }
 
 /// <summary>
@@ -67,15 +70,104 @@ public sealed class RetakePolicy
 
 /// <summary>
 /// An amplifier can send "stop" by itself a few seconds after it connects (Denon PMA-150H: about 10 s after,
-/// in 3 of 4 connections in which the own session was current). The program does not pass that press on.
-/// If it did, the video would stop just after its sound starts on the amplifier.
+/// in 4 of 6 connections in which the own session was current). This rule says which press counts as that "stop".
+/// The program gives that press a special answer (<see cref="StopAnswer"/>).
 /// </summary>
 public static class ConnectGuard
 {
     /// <param name="secondsSinceConnect">Time since the playback device of the amplifier became active.</param>
     /// <param name="guardSeconds">Length of the guard. 0 = no guard.</param>
-    public static bool Drops(RemoteButton button, double secondsSinceConnect, double guardSeconds) =>
+    public static bool Covers(RemoteButton button, double secondsSinceConnect, double guardSeconds) =>
         button == RemoteButton.Stop && secondsSinceConnect >= 0 && secondsSinceConnect < guardSeconds;
+}
+
+public enum AnswerPhase
+{
+    /// <summary>No answer runs.</summary>
+    Idle,
+    /// <summary>The pause runs: the own session must say "paused".</summary>
+    Hold,
+    /// <summary>The pause ended now. The sessions in the list get "play".</summary>
+    Resume,
+    /// <summary>A session that the program paused plays again before the pause ended. The program sends nothing.</summary>
+    PlaysAgain,
+    /// <summary>The program saw the end of the pause too late (the PC slept). The program sends nothing.</summary>
+    TooLate,
+}
+
+/// <summary>
+/// The answer to the "stop" that the amplifier sends after it connects. The program does what a phone does:
+/// it pauses the sessions that play, it says "paused", and after a short time it starts the same sessions again.
+/// Two other answers failed with the Denon PMA-150H. When the program passed the "stop" on, the video stayed
+/// stopped (2026-12-03, 2026-12-04). When the program dropped the "stop" and the sound went on, the amplifier
+/// stayed silent (2026-12-05).
+/// Each connection gets one answer. A second "stop" in the same connection is a normal press.
+/// </summary>
+public sealed class StopAnswer
+{
+    static readonly TimeSpan Late = TimeSpan.FromSeconds(2);
+    static readonly IReadOnlyList<string> None = Array.Empty<string>();
+
+    readonly object _gate = new();
+    readonly TimeSpan _pause;
+    readonly HashSet<string> _seenNotPlaying = new(StringComparer.OrdinalIgnoreCase);
+    bool _used;
+    DateTime? _since;
+    string[] _ids = Array.Empty<string>();
+
+    public StopAnswer(double pauseSeconds = 3) => _pause = TimeSpan.FromSeconds(Math.Max(0, pauseSeconds));
+
+    /// <summary>Call this when the amplifier connects or disconnects. The next "stop" gets an answer again.</summary>
+    public void Reset()
+    {
+        lock (_gate) { _used = false; _since = null; _ids = Array.Empty<string>(); _seenNotPlaying.Clear(); }
+    }
+
+    /// <summary>
+    /// Call this for the "stop" press. The caller sends "pause" to the sessions that play.
+    /// Returns false when this connection had its answer already. The press is then a normal press.
+    /// </summary>
+    /// <param name="playing">The names of the sessions that play now.</param>
+    public bool Begin(DateTime now, IEnumerable<string> playing)
+    {
+        lock (_gate)
+        {
+            if (_used) return false;
+            _used = true;
+            _since = now;
+            _ids = playing.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            _seenNotPlaying.Clear();
+            return true;
+        }
+    }
+
+    /// <summary>Call this at each poll, with the sessions of other programs.</summary>
+    /// <returns>The phase, and the names of the sessions that the phase is about.</returns>
+    public (AnswerPhase Phase, IReadOnlyList<string> Ids) Step(DateTime now, IReadOnlyList<(string Id, PlayStatus Status)> sessions)
+    {
+        lock (_gate)
+        {
+            if (_since == null) return (AnswerPhase.Idle, None);
+            bool Has(string id, PlayStatus status) =>
+                sessions.Any(s => s.Status == status && string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+
+            DateTime end = _since.Value + _pause;
+            if (now < end)
+            {
+                foreach (string id in _ids)
+                {
+                    // The "pause" needs a moment to show. Only a session that was seen paused can "play again".
+                    if (!Has(id, PlayStatus.Playing)) _seenNotPlaying.Add(id);
+                    else if (_seenNotPlaying.Contains(id)) { _since = null; return (AnswerPhase.PlaysAgain, new[] { id }); }
+                }
+                return (AnswerPhase.Hold, None);
+            }
+            _since = null;
+            if (now - end > Late) return (AnswerPhase.TooLate, None);
+            // Only a session that is still paused gets "play". A session that plays, stopped or went away gets nothing.
+            return (AnswerPhase.Resume, _ids.Where(id => !Has(id, PlayStatus.Playing) && Has(id, PlayStatus.Paused)).ToArray());
+        }
+    }
 }
 
 public enum RemoteButton { Play, Pause, Stop, Next, Previous, Other }

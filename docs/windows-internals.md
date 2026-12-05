@@ -45,20 +45,52 @@ again after a large Windows update.
 
 ## Seen with a real amplifier (Denon PMA-150H, log of 2026-12-03 to 2026-12-05)
 
-- **The amplifier can send "stop" about 10 s after it connects.** The own session was current in 4
-  connections made while a video or a song played. In 3 of them, one `Stop` button press came 9.9, 10.4 and
-  10.7 s after the line "the amplifier is connected" of the program. Measured from audio event 65 (state 1),
-  two of these came after 10.8 and 10.9 s. No other button press is in the log of these days. The audio log
-  shows no device change at the moments of the "stop". It is not known why the amplifier sends it. Since
-  2026-12-05 the program does not pass this press on.
-- The fourth connection (2026-12-05, 09:25) got no "stop". It was different in the audio log: the playback
+- **The amplifier can send "stop" about 10 s after it connects.** The own session was current in 6
+  connections made while a video or a song played. In 4 of them, one `Stop` button press came 9.9, 10.2, 10.4
+  and 10.7 s after the line "the amplifier is connected" of the program. Measured from audio event 65
+  (state 1), two of these came after 10.8 and 10.9 s. No other button press is in the log of these days. The
+  audio log shows no device change at the moments of the "stop". It is not known why the amplifier sends it.
+- **The connections with "stop" and those without differ in one more thing.** With "stop", the own session
+  was current 0.2 to 0.3 s after the connection (4 of 4). Without "stop", the session of Chrome was current
+  first, and the own session became current 2.4 and 2.9 s after the connection (2 of 2). It is not known
+  whether one causes the other.
+- The first connection without "stop" (2026-12-05, 09:25) was different in the audio log: the playback
   device of the amplifier went to state 8 and then to state 1 in 1.2 s, just after the PC started. The other
   connections show only state 1. This is seen, and it is not known to be the cause.
-- One more connection (2026-12-05, 10:34, Bluetooth of the PC turned off and on) got no "stop" either, and
-  the audio log shows only state 1 for it. So "stop" came in 3 of 5 connections. What decides it is not known.
-- In a fifth connection (2026-12-05, 10:08) the own session did not become current, so the program saw no press. The Chrome
-  session went from "playing" to absent 13.1 s after the playback device became active. A "stop" that went to
-  Chrome directly fits this, but it is not proven.
+- The second connection without "stop" (2026-12-05, 10:34) came after the Bluetooth of the PC was turned off
+  and on. The audio log shows only state 1 for it.
+- In one more connection (2026-12-05, 10:08) the own session did not become current, so the program saw no
+  press. The Chrome session went from "playing" to absent 13.1 s after the playback device became active. A
+  "stop" that went to Chrome directly fits this, but it is not proven.
+
+### What the amplifier does after its "stop"
+
+The result depends on the answer of the PC. Three answers were made:
+
+1. **The program passed the "stop" on** (3 connections, 2026-12-03 and 2026-12-04). The video or the song
+   stopped, and the user had to start it again. On 2026-12-04 the video played again 2.6 s after the "stop"
+   and then played for 72 s. The own session was current and said "playing" all that time, so the amplifier
+   got no new play state. No silence was reported for these connections.
+2. **The program dropped the "stop"** (1 connection, 2026-12-05, 12:57). The video played on, and **the
+   amplifier was silent**. The user paused the video for 2.0 s and for 4.1 s and played it again. The amplifier
+   stayed silent. The own session said "playing" all that time, because of the hold of 5 s. The sound came back
+   later. Two moments fit, and the log cannot tell which one it was:
+   - 27 s after the "stop", the own session went from "paused" to "playing" while it was current. A short
+     sound played, and the video was paused.
+   - 41 s after the "stop", the video played again after a pause of 23 s. Chrome became the current session.
+3. **The program obeys the "stop" for a short time** (`StopAnswer`, in the code since 2026-12-05). It
+   pauses the sessions that play, the own session says "paused", and after 3 s the program starts the same
+   sessions again. Not confirmed with the amplifier.
+
+What follows from 1 and 2: the play state "playing" alone is not enough after the "stop". The sound came back
+after a real stop of the sound (1, and possibly 2) or after the state went to "paused" and back (possibly 2).
+It is not known which of the two the amplifier needs. Answer 3 gives both.
+
+A change of the own state alone, while the video plays on, cannot work: a session that plays takes "current"
+from an own session that does not play in less than 16 ms, so the amplifier gets "playing" again.
+
+### The current session just after the connection
+
 - **A new session does not always take "current" just after the amplifier connects.** On 2026-12-05 three
   new sessions in a row (1.2, 3.8 and 6.3 s after the connection) did not become current. In another
   connection of that day the new session became current 1.2 s after it was made, not after 0.1 s. The cause

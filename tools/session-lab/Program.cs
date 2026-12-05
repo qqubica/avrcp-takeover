@@ -11,8 +11,8 @@ using Windows.Media.Playback;
 // SessionLab session <id> <title> <script>
 //     Makes a media session with that id (use ids that start with "exp."). The script is a comma list:
 //     P = playing, S = paused, a number = wait that many seconds, N = new session that plays, U = change the title,
-//     JS:<id> / JP:<id> = send Pause / Play to the session <id>, W:<id>:<Pause|Play> = the same, but only at a moment
-//     when no real program plays. A title that ends in "REACT" makes the session obey Play and Pause buttons.
+//     JS:<id> / JP:<id> / JT:<id> = send Pause / Play / Stop to the session <id>, W:<id>:<Pause|Play> = Pause or Play,
+//     but only at a moment when no real program plays. A title that ends in "REACT" makes the session obey Play and Pause buttons.
 //     R, R0, RC, RS, PP, I:<id> are the ways that did NOT take "current" from a playing session (kept as a record).
 // SessionLab watch <seconds>
 //     Prints all sessions and the current one at each change (4 ms steps).
@@ -136,15 +136,17 @@ static class P
                 }
                 if (!sent) Console.WriteLine(T() + " " + a[1] + " did not send " + p[2] + ": a real program played all the time");
             }
-            else if (step.StartsWith("I:") || step.StartsWith("JP:") || step.StartsWith("JS:"))
+            else if (step.StartsWith("I:") || step.StartsWith("JP:") || step.StartsWith("JS:") || step.StartsWith("JT:"))
             {
-                // I:<aumid> = send Play to that session; JS:<aumid> = send Pause; JP = Play. All through the public GSMTC API.
+                // I:<aumid> = send Play to that session; JS:<aumid> = send Pause; JP = Play; JT = Stop. All through the public GSMTC API.
                 string target = step[(step.IndexOf(':') + 1)..];
                 var m = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
                 foreach (var s in m.GetSessions())
                     if (s.SourceAppUserModelId == target)
                     {
-                        bool ok = step.StartsWith("JS:") ? s.TryPauseAsync().AsTask().Result : s.TryPlayAsync().AsTask().Result;
+                        bool ok = step.StartsWith("JS:") ? s.TryPauseAsync().AsTask().Result
+                            : step.StartsWith("JT:") ? s.TryStopAsync().AsTask().Result
+                            : s.TryPlayAsync().AsTask().Result;
                         Console.WriteLine(T() + " " + a[1] + " sent " + step + " -> " + ok);
                     }
             }

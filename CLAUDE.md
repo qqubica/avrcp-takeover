@@ -29,23 +29,37 @@ keeps it the current session. It changes nothing in Windows. The project name co
 
 ## Status (2026-12-05)
 
-- Installed for Kuba's user and running. Kuba installed the build of commit `b636bcc` (the "stop" guard) at
-  10:34 on 2026-12-05. Reinstall with `install.ps1` only while the amplifier is off.
-- Tested with fake sessions only. **NOT confirmed with the amplifier.** Not reviewed by Kuba.
+- Installed for Kuba's user and running: the build of commit `b636bcc`, since 10:34 on 2026-12-05. That build
+  **drops** the "stop" of the amplifier. Reinstall with `install.ps1` only while the amplifier is off.
+- **The installed build leaves the amplifier silent after a connection in which the amplifier sends "stop"**
+  (seen 2026-12-05, 12:57: the video played on, no sound from the amplifier; "stop" comes in 4 of 6
+  connections). Help until the new build is installed: pause the video, wait, play it. A pause of 23 s was
+  enough. Pauses of 2 s and 4 s were not.
+- The code after `b636bcc` answers the "stop" in a new way (`StopAnswer`): it pauses what plays, the own
+  session says "paused", and after 3 s the program starts the paused sessions again. Selftest only (63 checks).
+  **Not installed. Not tested with fake sessions (the amplifier was in use). NOT confirmed with the
+  amplifier.** Not reviewed by Kuba.
+- The other parts: tested with fake sessions only. The mute fault itself (one of two videos pauses) is NOT
+  confirmed as fixed with the amplifier.
 - 2026-12-04: `status` showed the own session as current while Chrome played to the amplifier.
-- 2026-12-05: Kuba reported that a video stops less than 1 s after its sound starts when the amplifier
-  connects. The log shows a `Stop` button press about 10 s after 3 of 4 connections, and the program passed it
-  on. Fix in the code (`ConnectGuard`, selftest only): the program drops a "stop" in the first 20 s after the
-  connection. Facts in `docs/windows-internals.md`, section "Seen with a real amplifier".
-- 2026-12-05, 10:34: first connection with the guard installed, with a video playing. Kuba: the video did not
-  stop. The log shows **no** `Stop` press in that connection, so the guard did not act and is still not
-  confirmed. The amplifier sent "stop" in 3 of 5 connections in which the own session was current.
+- The facts about the "stop" (6 connections, 3 answers of the PC): `docs/windows-internals.md`, section
+  "Seen with a real amplifier".
 
 ## Open points for the first real use
 
-- The guard is confirmed when the log shows `button Stop: not passed on` and the video kept playing. Look for
-  that line after each connection. An `UNGUARDED` line means that the own session was not current and the
-  "stop" can have gone to Chrome directly. Then the guard cannot help, and the tries to become current must get better.
+- First: run the test of `docs/testing.md`, section "The answer to the stop of the amplifier", while the
+  amplifier is off. Then install.
+- After the next connection with a "stop", the log must show `button Stop: ... pause to Chrome, play again in
+  3 s` and `play again to Chrome ...`. Ask Kuba: did the sound come back after the pause of 3 s? If the
+  amplifier stays silent, make `resumeAfterSeconds` longer (a pause of 23 s worked on 2026-12-05).
+- Not known: what the amplifier needs after its "stop" (a real stop of the sound, a "paused" state, or both).
+  Ask Kuba at which moment the sound came back on 2026-12-05: at about 12:58:33 (a short sound, video paused)
+  or at 12:58:47 (he played the video).
+- An `UNGUARDED` line means that the own session was not current and the "stop" can have gone to Chrome
+  directly. Then the program cannot answer it, and the tries to become current must get better.
+- Idea, not tried: the "stop" came when the own session was current 0.2 s after the connection (4 of 4), and
+  not when it became current after 2.4 and 2.9 s (2 of 2). If the cause is on the PC side, a late own session
+  can prevent the "stop". Risk: without the own session, a "stop" goes to Chrome directly.
 - Not known: does the amplifier send "stop" without this program too? One connection with the program stopped
   and a video playing answers this. If it does, the fault is not made by the program.
 - Not known: why new sessions did not become current just after the connection on 2026-12-05 (3 tries).
