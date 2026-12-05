@@ -54,6 +54,8 @@ again after a large Windows update.
 - The fourth connection (2026-12-05, 09:25) got no "stop". It was different in the audio log: the playback
   device of the amplifier went to state 8 and then to state 1 in 1.2 s, just after the PC started. The other
   connections show only state 1. This is seen, and it is not known to be the cause.
+- One more connection (2026-12-05, 10:34, Bluetooth of the PC turned off and on) got no "stop" either, and
+  the audio log shows only state 1 for it. So "stop" came in 3 of 5 connections. What decides it is not known.
 - In a fifth connection (2026-12-05, 10:08) the own session did not become current, so the program saw no press. The Chrome
   session went from "playing" to absent 13.1 s after the playback device became active. A "stop" that went to
   Chrome directly fits this, but it is not proven.

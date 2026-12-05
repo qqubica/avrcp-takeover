@@ -29,22 +29,23 @@ keeps it the current session. It changes nothing in Windows. The project name co
 
 ## Status (2026-12-05)
 
-- Installed for Kuba's user and running. The installed copy is built from commit `12c92b3` (16:02,
-  2026-12-03). The changes of 2026-12-04 (auto-detection of Bluetooth devices, docs) and of 2026-12-05 (the
-  "stop" guard) are **not** installed: the amplifier was connected and in use. Reinstall with `install.ps1`
-  only while the amplifier is off. `dist\` has the build of 2026-12-05.
+- Installed for Kuba's user and running. Kuba installed the build of commit `b636bcc` (the "stop" guard) at
+  10:34 on 2026-12-05. Reinstall with `install.ps1` only while the amplifier is off.
 - Tested with fake sessions only. **NOT confirmed with the amplifier.** Not reviewed by Kuba.
 - 2026-12-04: `status` showed the own session as current while Chrome played to the amplifier.
 - 2026-12-05: Kuba reported that a video stops less than 1 s after its sound starts when the amplifier
   connects. The log shows a `Stop` button press about 10 s after 3 of 4 connections, and the program passed it
   on. Fix in the code (`ConnectGuard`, selftest only): the program drops a "stop" in the first 20 s after the
   connection. Facts in `docs/windows-internals.md`, section "Seen with a real amplifier".
+- 2026-12-05, 10:34: first connection with the guard installed, with a video playing. Kuba: the video did not
+  stop. The log shows **no** `Stop` press in that connection, so the guard did not act and is still not
+  confirmed. The amplifier sent "stop" in 3 of 5 connections in which the own session was current.
 
 ## Open points for the first real use
 
-- After the reinstall: does the video keep playing when the amplifier connects? The log must show
-  `button Stop: not passed on`. An `UNGUARDED` line means that the own session was not current and the "stop"
-  can have gone to Chrome directly. Then the guard cannot help, and the tries to become current must get better.
+- The guard is confirmed when the log shows `button Stop: not passed on` and the video kept playing. Look for
+  that line after each connection. An `UNGUARDED` line means that the own session was not current and the
+  "stop" can have gone to Chrome directly. Then the guard cannot help, and the tries to become current must get better.
 - Not known: does the amplifier send "stop" without this program too? One connection with the program stopped
   and a video playing answers this. If it does, the fault is not made by the program.
 - Not known: why new sessions did not become current just after the connection on 2026-12-05 (3 tries).
