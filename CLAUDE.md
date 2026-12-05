@@ -29,16 +29,16 @@ keeps it the current session. It changes nothing in Windows. The project name co
 
 ## Status (2026-12-05)
 
-- Installed for Kuba's user and running: the build of commit `b636bcc`, since 10:34 on 2026-12-05. That build
-  **drops** the "stop" of the amplifier. Reinstall with `install.ps1` only while the amplifier is off.
-- **The installed build leaves the amplifier silent after a connection in which the amplifier sends "stop"**
-  (seen 2026-12-05, 12:57: the video played on, no sound from the amplifier; "stop" comes in 4 of 6
-  connections). Help until the new build is installed: pause the video, wait, play it. A pause of 23 s was
-  enough. Pauses of 2 s and 4 s were not.
-- The code after `b636bcc` answers the "stop" in a new way (`StopAnswer`): it pauses what plays, the own
-  session says "paused", and after 3 s the program starts the paused sessions again. Selftest only (63 checks).
-  **Not installed. Not tested with fake sessions (the amplifier was in use). NOT confirmed with the
-  amplifier.** Not reviewed by Kuba.
+- Installed for Kuba's user and running: the build of commit `efec69a`, since 13:22 on 2026-12-05 (installed
+  by Claude while the amplifier was off). Reinstall with `install.ps1` only while the amplifier is off.
+- That build answers the "stop" of the amplifier in a new way (`StopAnswer`): it pauses what plays, the own
+  session says "paused", and after 3 s the program starts the paused sessions again. Selftest (63 checks) and
+  one run with a fake session (the recipe in `docs/testing.md`; "pause", then "play" 3.0 s later).
+  **NOT confirmed with the amplifier.** Not reviewed by Kuba.
+- Why: the build before it (`b636bcc`, 10:34 to 13:22) **dropped** the "stop". At 12:57 the video played on
+  and the amplifier was silent. Pauses of 2 s and 4 s did not help; the sound came back after a pause of 23 s.
+  The amplifier sends "stop" in 4 of 6 connections.
+- If the amplifier is silent after a connection: pause the video, wait about 30 s, play it.
 - The other parts: tested with fake sessions only. The mute fault itself (one of two videos pauses) is NOT
   confirmed as fixed with the amplifier.
 - 2026-12-04: `status` showed the own session as current while Chrome played to the amplifier.
@@ -47,8 +47,6 @@ keeps it the current session. It changes nothing in Windows. The project name co
 
 ## Open points for the first real use
 
-- First: run the test of `docs/testing.md`, section "The answer to the stop of the amplifier", while the
-  amplifier is off. Then install.
 - After the next connection with a "stop", the log must show `button Stop: ... pause to Chrome, play again in
   3 s` and `play again to Chrome ...`. Ask Kuba: did the sound come back after the pause of 3 s? If the
   amplifier stays silent, make `resumeAfterSeconds` longer (a pause of 23 s worked on 2026-12-05).
@@ -74,10 +72,12 @@ keeps it the current session. It changes nothing in Windows. The project name co
 
 ## The first design on Kuba's PC
 
-**Its two scheduled tasks and its files in `C:\Program Files\avrcp-takeover` are still installed**
-(removal needs admin: `uninstall.ps1 -OldVersion`). The old agent is harmless while
-`%LOCALAPPDATA%\avrcp-takeover\config.json` has an empty `devices` list. **Do not put a device back in
-`config.json`.** The new program reads `settings.json` for this reason.
+2026-12-05, 13:22: the first design looks removed. `C:\Program Files\avrcp-takeover` does not exist, and no
+scheduled task `AvrcpTakeoverAgent` or `AvrcpTakeoverBroker` is visible. This was checked without admin
+rights, and it is not recorded who removed them. Until 2026-12-05 the notes said that both were still installed.
+
+The rule stays: **do not make `%LOCALAPPDATA%\avrcp-takeover\config.json` with a device.** The agent of the
+first design reads that file. The new program reads `settings.json` for this reason.
 
 ## Ready-made alternatives (searched 2026-12-03)
 

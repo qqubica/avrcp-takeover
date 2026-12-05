@@ -42,6 +42,9 @@ again after a large Windows update.
 - A command to another session through the public API (`TryPauseAsync`) does not change the current session.
 - A new session of the same program replaces the old one in the list. For about 15 ms the list has neither.
 - Chrome can have two sessions with the same name `Chrome` (seen once).
+- Two sessions pause in the same second, and the own session was the current one: the other, paused session
+  became current 0.24 s later (seen once, 2026-12-05, in the test of the "stop" answer). When the own session
+  pauses 5 s after the other one, it stays current at that moment (each time in the log of real use).
 
 ## Seen with a real amplifier (Denon PMA-150H, log of 2026-12-03 to 2026-12-05)
 
