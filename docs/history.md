@@ -38,3 +38,11 @@ The first design reads `%LOCALAPPDATA%\avrcp-takeover\config.json`. The second d
 ## The second design (2026-12-03)
 
 The program keeps its own media session that says "playing". See [how-it-works.md](how-it-works.md).
+
+## The first design on Kuba's PC
+
+2026-12-05, 13:22: the first design looks removed. `C:\Program Files\avrcp-takeover` does not exist, and no
+scheduled task `AvrcpTakeoverAgent` or `AvrcpTakeoverBroker` is visible. This was checked without admin
+rights, and it is not recorded who removed them. Until 2026-12-05 the notes said that both were still installed.
+A query without admin rights can miss a task that an admin made. If the tasks still exist, remove them in an
+elevated PowerShell: `uninstall.ps1 -OldVersion`.
