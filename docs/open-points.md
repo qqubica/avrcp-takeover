@@ -13,7 +13,7 @@ What is confirmed, what is not, and what to look at when the amplifier is used n
 - Why: the build before it (`b636bcc`, 10:34 to 13:22) **dropped** the "stop". At 12:57 the video played on
   and the amplifier was silent. Pauses of 2 s and 4 s did not help; the sound came back after a pause of 23 s.
   The amplifier sends "stop" in 4 of 6 connections.
-- `dist\` has a newer build (2026-12-21) with one difference: the exe has an icon. It is not installed.
+- On 2026-12-22 the same program was installed again with an icon in the exe (amplifier off). Nothing else changed.
 - If the amplifier is silent after a connection: pause the video, wait about 30 s, play it.
 - The other parts: tested with fake sessions only. The mute fault itself (one of two videos pauses) is NOT
   confirmed as fixed with the amplifier.
