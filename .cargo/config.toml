@@ -1,0 +1,8 @@
+# The C runtime goes into the exe, so the program runs on a PC without the Visual C++ Redistributable.
+# Cargo reads this file only when it runs in this folder (build.ps1 does that).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# At most 4 build jobs: the program is small, and other work runs on the same PC.
+[build]
+jobs = 4

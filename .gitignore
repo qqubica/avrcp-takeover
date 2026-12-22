@@ -1,5 +1,4 @@
-src/bin/
-src/obj/
+target/
 dist/
 tools/session-lab/bin/
 tools/session-lab/obj/

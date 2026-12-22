@@ -51,8 +51,8 @@ of Chrome videos with media keys, the media panel and the amplifier remote. Fire
 
 ## Install
 
-You need Windows 11 (Windows 10 is not tested) and the
-[.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). To build, you need the .NET 8 SDK.
+You need Windows 11, x64 (Windows 10 is not tested). The program is one exe and needs no runtime. To build it, you need
+[Rust](https://rustup.rs) and the Visual Studio Build Tools with "Desktop development with C++".
 
 1. Build: `powershell -ExecutionPolicy Bypass -File build.ps1` (it also runs the self-test)
 2. Install and start (no admin): `powershell -ExecutionPolicy Bypass -File install.ps1`
@@ -67,7 +67,8 @@ The program starts with Windows (registry key `Run` of the user). It has no wind
 
 ## Settings
 
-File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a change.
+File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a change. It also reads the file again 10 s after the
+amplifier disconnects.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |

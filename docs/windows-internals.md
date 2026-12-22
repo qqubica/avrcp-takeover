@@ -1,7 +1,7 @@
 # Windows facts that the program depends on
 
-Found on 2026-12-03, Windows 11 build 26300.9974. **Microsoft does not document any of this.** Check the facts
-again after a large Windows update.
+Found on 2026-12-03, Windows 11 build 26300.9974 (facts of another day have their date). **Microsoft does not document any of
+this.** Check the facts again after a large Windows update.
 
 ## Sources
 
@@ -42,6 +42,15 @@ again after a large Windows update.
 - A command to another session through the public API (`TryPauseAsync`) does not change the current session.
 - A new session of the same program replaces the old one in the list. For about 15 ms the list has neither.
 - Chrome can have two sessions with the same name `Chrome` (seen once).
+- **The list object of a program can miss a change.** After a program replaced its session with a new one,
+  `GetCurrentSession` of a `GlobalSystemMediaTransportControlsSessionManager` can answer "none" until the next change, although
+  Windows has a current session. A second watcher saw the right one at the same time. A new list object knew the current session each
+  time (16 of 16), so the program asks a new one then. It is a fault of Windows, and it is rare. In a stress test a wrong answer
+  stayed in 1 of 55 replacements with the C# version, and in 2 of 454 with the Rust version (2026-12-22).
+- **Each `MediaPlayer` that was closed leaves something behind** until the process ends: 2 handles and 17 KB, and about 30 KB when
+  it had a media session (60 of 60, 2026-12-22). So each new own session costs that much. A session that belongs to a hidden window
+  (`ISystemMediaTransportControlsInterop::GetForWindow`) leaves about 12 KB and no handle, and needs 0.6 MB less. It is not used:
+  the facts about the current session on this page were found with a `MediaPlayer`.
 - Two sessions pause in the same second, and the own session was the current one: the other, paused session
   became current 0.24 s later (seen once, 2026-12-05, in the test of the "stop" answer). When the own session
   pauses 5 s after the other one, it stays current at that moment (each time in the log of real use).
