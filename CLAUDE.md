@@ -43,7 +43,7 @@ keeps it the current session. It changes nothing in Windows. The project name co
   installed copy while the amplifier is in use: removing the own session can make the amplifier go silent.
 - If the amplifier is silent after a connection: pause the video, wait about 30 s, play it.
 - Not done on purpose: play position, and anything that sends AVRCP.
-- **Keep the waiting state small** (0.7 MB of private memory): no call to COM, WinRT or the shell before `prepare_media`. Measure it
+- **Keep the waiting state small** (0.8 MB of private memory): no call to COM, WinRT or the shell before `prepare_media`. Measure it
   after a change (`docs/how-it-works.md`, "Memory"). The process that runs has another PID after each connection of the amplifier.
 - Run `cargo` only in this folder: `.cargo/config.toml` links the C runtime into the exe.
 - Build: `build.ps1`. Install: `install.ps1`, only while the amplifier is off (no admin; it stops and starts only the copy in the install folder).
