@@ -67,7 +67,8 @@ The program starts with Windows (registry key `Run` of the user). It has no wind
 
 ## Settings
 
-File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a change.
+File: `%LOCALAPPDATA%\avrcp-takeover\settings.json`. Restart the program after a change. It also reads the file again 10 s after the
+amplifier disconnects.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |

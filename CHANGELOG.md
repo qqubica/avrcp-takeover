@@ -17,6 +17,7 @@
   commands. It needs no .NET Runtime, and it is one file of 0.4 MB (before: 7 files, 25.7 MB). It needs much less memory: 0.7 MB of
   private memory while it waits for the amplifier (before: 30 to 59 MB on a CPU with 128 MB of L3 cache), and 4 MB while the amplifier
   is connected. The numbers: [docs/history.md](docs/history.md).
+- 10 s after the amplifier disconnects, the program starts itself again. Only that frees the memory of the media parts of Windows.
 - To build the program you need Rust, not the .NET 8 SDK. `install.ps1` deletes the files of the C# version.
 - When the Windows session list wrongly says "no current session" after a new own session, the program asks again. Before, it made one
   more own session.

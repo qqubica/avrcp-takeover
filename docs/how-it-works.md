@@ -39,7 +39,7 @@ The loop runs each 100 ms (`Proxy::run`).
 1. The amplifier counts as connected when Windows shows an **active** playback device that matches the
    settings: a Bluetooth address or a part of the device name. With no device in the settings, any active
    classic Bluetooth playback device (A2DP, enumerator `BTHENUM`) matches. If no device matches: no own
-   session, nothing else.
+   session, nothing else. 10 s after a disconnect the program starts itself again (see "Memory").
 2. No session of another program: no own session. Windows has no "paused" to send then.
 3. The state of the own session is "playing" when sound goes to the amplifier (peak meter, hold 5 s) or
    another session plays. Else it is "paused".
@@ -100,6 +100,13 @@ The program runs all day and waits most of it, so it must be small while it wait
   them at their first call (`/DELAYLOAD`), and the first call is in `prepare_media`, after the amplifier connects.
 - **Connected:** about 4 MB. Nearly all of it belongs to Windows: the list of sessions, the sound meter, and the
   `MediaPlayer` that carries the own session.
+- **Waiting again:** the program cannot give these 4 MB back. Windows keeps its media DLLs in the process, and each closed
+  `MediaPlayer` leaves something behind ([windows-internals.md](windows-internals.md)). Only the end of the process frees it. So 10 s
+  after the amplifier disconnects, the program starts itself again with the option `--goes-on`, and the old process ends
+  (`hand_over` in `main.rs`). The new process does not write the first lines of the log again. An amplifier that connects in this
+  moment counts as connected at that moment, as always. The new process also reads the settings file again.
+  When the new process cannot start (for example, the settings file is broken), the old one goes on and writes
+  `the program could not start again to free its memory` to the log. It tries again after the next connection.
 
 Before a change, measure both states. "Private bytes" (`PrivateMemorySize64` in PowerShell) is the number that the program
 costs. The working set also counts the pages of the Windows DLLs, which all processes share. The numbers of the C# version, and why it

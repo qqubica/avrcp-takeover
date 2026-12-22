@@ -1,6 +1,5 @@
 //! The main loop.
 
-use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 
 use windows::core::HSTRING;
@@ -22,6 +21,8 @@ use crate::sound::{find_bluetooth_device, find_device, SoundMeter};
 /// Windows shows this name as the owner of the session, and the program finds its own session by it.
 pub const OWN_ID: &str = "avrcp-takeover";
 const AUDIBLE_LEVEL: f32 = 0.0002;
+/// So long after the amplifier went away, a new process takes over the wait.
+const AWAY_SECONDS: f64 = 10.0;
 
 /// Runs in the session of the user, without admin rights. While the amplifier is connected and another
 /// program has a media session, it keeps its own session, which says "playing" while sound goes to the amplifier.
@@ -72,19 +73,25 @@ impl Proxy {
         }
     }
 
-    /// Returns only when Windows refuses something that the program needs.
-    pub fn run(mut self) -> Result<Infallible, String> {
-        log::write(format!(
-            "start, devices: {}, hold {} s, take current {}, answer stop {} s after connect, play again after {} s",
-            self.config.describe_devices(),
-            self.config.hold_seconds,
-            if self.config.take_current { "True" } else { "False" },
-            self.config.connect_stop_seconds,
-            self.shared.resume_after
-        ));
+    /// Ok: the amplifier was connected and went away. The caller gives the wait to a new process, or calls this again.
+    /// Err: Windows refuses something that the program needs.
+    ///
+    /// `goes_on`: the program waited for the amplifier already, so the first lines are in the log.
+    pub fn run(&mut self, goes_on: bool) -> Result<(), String> {
+        if !goes_on {
+            log::write(format!(
+                "start, devices: {}, hold {} s, take current {}, answer stop {} s after connect, play again after {} s",
+                self.config.describe_devices(),
+                self.config.hold_seconds,
+                if self.config.take_current { "True" } else { "False" },
+                self.config.connect_stop_seconds,
+                self.shared.resume_after
+            ));
+        }
 
         let mut endpoint: Option<String> = None;
-        let mut endpoint_known = false;
+        let mut endpoint_known = goes_on;
+        let mut away_since: Option<Moment> = None;
         let (mut next_endpoint_check, mut next_poll, mut next_metadata) =
             (Moment::NEVER, Moment::NEVER, Moment::NEVER);
         let mut fault_since: Option<Moment> = None;
@@ -110,6 +117,7 @@ impl Proxy {
                         *self.shared.connected_at.lock().unwrap() =
                             (endpoint_known || self.connected_now).then_some(now);
                     }
+                    away_since = found.is_none().then_some(now);
                     self.shared.answer.lock().unwrap().reset();
                 }
                 endpoint = found;
@@ -121,6 +129,9 @@ impl Proxy {
                 logged_current.clear();
                 logged_sessions.clear();
                 (other_played, own_was_current) = (false, false);
+                if away_since.is_some_and(|since| now - since > Span::seconds(AWAY_SECONDS)) {
+                    return Ok(());
+                }
                 sleep(500);
                 continue;
             };
