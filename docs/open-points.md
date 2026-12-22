@@ -1,4 +1,4 @@
-# State and open points (2026-12-05)
+# State and open points (2026-12-22)
 
 What is confirmed, what is not, and what to look at when the amplifier is used next. The short state is in `../CLAUDE.md`.
 
@@ -9,14 +9,15 @@ What is confirmed, what is not, and what to look at when the amplifier is used n
 - That build answers the "stop" of the amplifier in a new way (`StopAnswer`): it pauses what plays, the own
   session says "paused", and after 3 s the program starts the paused sessions again. Selftest (63 checks) and
   one run with a fake session (the recipe in `docs/testing.md`; "pause", then "play" 3.0 s later).
-  **NOT confirmed with the amplifier.** Not reviewed by Kuba.
+  Seen with the amplifier on 2026-12-22 at 15:52: "stop" 11.9 s after the connection, then the sound came back.
 - Why: the build before it (`b636bcc`, 10:34 to 13:22) **dropped** the "stop". At 12:57 the video played on
   and the amplifier was silent. Pauses of 2 s and 4 s did not help; the sound came back after a pause of 23 s.
   The amplifier sends "stop" in 4 of 6 connections.
 - On 2026-12-22 the same program was installed again with an icon in the exe (amplifier off). Nothing else changed.
 - If the amplifier is silent after a connection: pause the video, wait about 30 s, play it.
-- The other parts: tested with fake sessions only. The mute fault itself (one of two videos pauses) is NOT
-  confirmed as fixed with the amplifier.
+- **The mute fault itself (one of two videos pauses) is confirmed as fixed with the amplifier** (Kuba, 2026-12-22: "Amp test is
+  good"). In the log of that test the own session stayed current and said "playing" through five pauses in Chrome, with no
+  `WARNING`, `EXPOSED` or `UNGUARDED` line. It was one connection of about a minute.
 - 2026-12-04: `status` showed the own session as current while Chrome played to the amplifier.
 - The facts about the "stop" (6 connections, 3 answers of the PC): `docs/windows-internals.md`, section
   "Seen with a real amplifier".
@@ -43,7 +44,6 @@ What is confirmed, what is not, and what to look at when the amplifier is used n
 - Not known: does the amplifier send "stop" without this program too? One connection with the program stopped
   and a video playing answers this. If it does, the fault is not made by the program.
 - Not known: why new sessions did not become current just after the connection on 2026-12-05 (3 tries).
-- Does the amplifier stay on when one of two videos pauses? Read `%LOCALAPPDATA%\avrcp-takeover\proxy.log`.
 - Compare the `EXPOSED` and `WARNING` lines with the moments at which Kuba heard a gap. If the amplifier
   mutes at `EXPOSED` moments, shorten the wait in `RetakePolicy` (1.2 s) or find the "in interaction" call.
 - Does the amplifier react when the own session becomes current (a new title, a short gap)?
