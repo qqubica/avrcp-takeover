@@ -4,16 +4,16 @@ What is confirmed, what is not, and what to look at when the amplifier is used n
 
 ## State
 
-- **Two versions exist.** The installed one is the C# version (below). The Rust version is in the code since 2026-12-22. It is NOT
-  installed and NOT confirmed with the amplifier. It does the same steps as the C# version: with the same fake sessions both gave
+- **The Rust version is installed and running since 2026-12-22, about 16:05** (installed while the amplifier was off). It is NOT confirmed with
+  the amplifier yet: Kuba repeats the test. To go back: end the program, copy the folder
+  `~\.claude\backups\avrcp-takeover-csharp-2026-12-22` over the install folder, start it. It does the same steps as the C# version: with the same fake sessions both gave
   the same log lines (a new own session, the answer to the "stop", the buttons, two sessions, title and picture, two connections in a
-  row). See [history.md](history.md), "From C# to Rust". What the C# version could not show with the amplifier, the Rust version
-  cannot show either, so all open points below stay open.
-- After the Rust version is installed, look at two more things in the log. About 11 s after a disconnect a new process takes over
+  row). See [history.md](history.md), "From C# to Rust". The other lines of this list are about the C# version.
+- With the Rust version, look at two more things in the log. About 11 s after a disconnect a new process takes over
   (another PID, no line in the log). The line `the program could not start again to free its memory` means that this did not work, and
   the line before it says why. A line that starts with `crashed:` and no line after it means that the program does not run any more.
-- Installed for Kuba's user and running: the build of commit `efec69a`, since 13:22 on 2026-12-05 (installed
-  by Claude while the amplifier was off). Reinstall with `install.ps1` only while the amplifier is off.
+- The C# version (commit `efec69a`) ran from 13:22 on 2026-12-05 until 2026-12-22. Reinstall with `install.ps1` only while the amplifier
+  is off.
 - That build answers the "stop" of the amplifier in a new way (`StopAnswer`): it pauses what plays, the own
   session says "paused", and after 3 s the program starts the paused sessions again. Selftest (63 checks) and
   one run with a fake session (the recipe in `docs/testing.md`; "pause", then "play" 3.0 s later).

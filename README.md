@@ -36,7 +36,8 @@ Details: [docs/how-it-works.md](docs/how-it-works.md). The undocumented Windows 
 
 ## Status
 
-- **Early.** Confirmed to stop the mute on one real amplifier (Denon PMA-150H, 2026-12-22). Other devices are not tested.
+- **Early.** The C# version before this one was confirmed to stop the mute on one real amplifier (Denon PMA-150H, 2026-12-22). Other
+  devices are not tested.
 - Windows 11 (build 26300). It depends on Windows behavior that Microsoft does not document, so a Windows
   update can break it.
 - Please report your result, good or bad, with the
