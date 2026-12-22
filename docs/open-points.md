@@ -4,8 +4,10 @@ What is confirmed, what is not, and what to look at when the amplifier is used n
 
 ## State
 
-- **The Rust version is installed and running since 2026-12-22, about 16:05** (installed while the amplifier was off). It is NOT confirmed with
-  the amplifier yet: Kuba repeats the test. To go back: end the program, copy the folder
+- **The Rust version is installed and running since 2026-12-22, about 16:05** (installed while the amplifier was off). **Confirmed with the
+  amplifier the same day** (Kuba: "looks like its working"): two connections, 16:06 and 16:08. In both the own session stayed current and said
+  "playing" while Chrome paused, six times in all. The "stop" of the amplifier came once (9.3 s after the first connection) and got its answer; the
+  one `WARNING` (2.3 s) is that pause. The program started itself again between the two connections. To go back: end the program, copy the folder
   `~\.claude\backups\avrcp-takeover-csharp-2026-12-22` over the install folder, start it. It does the same steps as the C# version: with the same fake sessions both gave
   the same log lines (a new own session, the answer to the "stop", the buttons, two sessions, title and picture, two connections in a
   row). See [history.md](history.md), "From C# to Rust". The other lines of this list are about the C# version.
