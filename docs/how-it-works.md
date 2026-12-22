@@ -6,33 +6,35 @@ current session to the Bluetooth device. The reasons are in [windows-internals.m
 
 ## The parts
 
-One exe (C#, .NET 8, no packages, no admin rights):
+One exe (Rust, no runtime to install, no admin rights):
 
 - `run`: the program. One instance for each user (mutex). It starts from the `Run` registry key of the user.
   The installer puts it in `%LOCALAPPDATA%\Programs\avrcp-takeover`.
-- `selftest`: 63 checks of the rules (`MediaLogic`, `RetakePolicy`, `ConnectGuard`, `StopAnswer`,
-  `ButtonRouter`), without Windows media.
+- `selftest`: 71 checks of the rules and of the settings file, without Windows media.
 - `status`: what the program sees now.
 
 Source files in `src/`:
 
 | File | Content |
 | --- | --- |
-| `Program.cs` | The three commands. |
-| `Proxy.cs` | The settings (`Config`) and the main loop (`Proxy.Run`). |
-| `Logic.cs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `ConnectGuard`, `StopAnswer`, `ButtonRouter`. |
-| `OwnSession.cs` | The own media session (`SystemMediaTransportControls` of a `MediaPlayer`). |
-| `Sessions.cs` | The sessions of other programs (`GlobalSystemMediaTransportControlsSessionManager`). |
-| `Sound.cs` | Finds the playback device of the amplifier and reads its peak meter. |
-| `SelfTest.cs` | The checks of `selftest`. |
-| `Log.cs`, `Native.cs` | The log file and the few Win32 calls. |
+| `main.rs` | The three commands. |
+| `proxy.rs` | The main loop (`Proxy::run`) and what happens with a button press (`on_button`). |
+| `logic.rs` | The rules, without Windows calls: `MediaLogic`, `RetakePolicy`, `connect_guard_covers`, `StopAnswer`, `route_button`. |
+| `own_session.rs` | The own media session (`SystemMediaTransportControls` of a `MediaPlayer`). |
+| `sessions.rs` | The sessions of other programs (`GlobalSystemMediaTransportControlsSessionManager`). |
+| `sound.rs` | Finds the playback device of the amplifier and reads its peak meter. |
+| `config.rs` | The settings file. |
+| `selftest.rs` | The checks of `selftest`. |
+| `moment.rs`, `log.rs` | The clock and the log file. |
+
+`build.rs` gives the linker the icon, the version and the list of DLLs that load late (see "Memory").
 
 `tools/session-lab` is a test tool: fake sessions, a watcher of the current session, a silent tone. It is not
 installed. See [testing.md](testing.md).
 
 ## One pass of the loop
 
-The loop runs each 100 ms (`Proxy.Run`).
+The loop runs each 100 ms (`Proxy::run`).
 
 1. The amplifier counts as connected when Windows shows an **active** playback device that matches the
    settings: a Bluetooth address or a part of the device name. With no device in the settings, any active
@@ -46,9 +48,9 @@ The loop runs each 100 ms (`Proxy.Run`).
    current, the program tries again each 2.5 s. After 8 tries it tries each 30 s. The count starts again when
    the own session is removed.
 5. A button press on the own session (media key, media panel, amplifier remote) goes to another session
-   (`ButtonRouter`). If a session plays, it gets "pause". If no session plays, the session that played last
+   (`route_button`). If a session plays, it gets "pause". If no session plays, the session that played last
    gets "play" or "pause".
-6. A "stop" press in the first 20 s after the amplifier connects gets a special answer (`ConnectGuard`,
+6. A "stop" press in the first 20 s after the amplifier connects gets a special answer (`connect_guard_covers`,
    `StopAnswer`, settings `connectStopSeconds` and `resumeAfterSeconds`). The Denon PMA-150H can send "stop"
    by itself about 10 s after it connects (4 of 6 connections). The program then does what a phone does:
    - It sends "pause" to each session that plays.
@@ -88,6 +90,20 @@ These lines belong to the "stop" that the amplifier sends after it connects:
 - `UNGUARDED a session stopped ... after the amplifier connected`: a session of another program stopped in
   the first 20 s, and the own session was not the current one. The program cannot see a press that goes to
   another session, so it cannot answer it. The line also appears when you pause the video yourself in that time.
+
+## Memory
+
+The program runs all day and waits most of it, so it must be small while it waits.
+
+- **Waiting for the amplifier:** the program reads the list of playback devices in the registry each second, and nothing else. It has
+  0.7 MB of private memory. The DLLs of COM, WinRT and the shell are not in the process: `build.rs` tells the linker to load
+  them at their first call (`/DELAYLOAD`), and the first call is in `prepare_media`, after the amplifier connects.
+- **Connected:** about 4 MB. Nearly all of it belongs to Windows: the list of sessions, the sound meter, and the
+  `MediaPlayer` that carries the own session.
+
+Before a change, measure both states. "Private bytes" (`PrivateMemorySize64` in PowerShell) is the number that the program
+costs. The working set also counts the pages of the Windows DLLs, which all processes share. The numbers of the C# version, and why it
+used so much more, are in [history.md](history.md).
 
 ## Not done on purpose
 

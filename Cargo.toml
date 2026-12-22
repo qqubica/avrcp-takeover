@@ -1,0 +1,39 @@
+[package]
+name = "avrcp-takeover"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Stops a Bluetooth amplifier from going silent when one of two playing videos pauses"
+license = "MIT"
+repository = "https://github.com/qqubica/avrcp-takeover"
+publish = false
+
+[dependencies]
+serde_json = "1"
+windows-registry = "0.101"
+windows = { version = "0.101", features = [
+  "Foundation",
+  "Media",
+  "Media_Control",
+  "Media_Playback",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Console",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_System_WinRT",
+  "Win32_UI_Shell",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

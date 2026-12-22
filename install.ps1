@@ -1,7 +1,6 @@
 # Installs avrcp-takeover for this user and starts it. No admin rights needed.
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-BtAddress <12 hex digits>]
 # Without -BtAddress the program acts for any connected Bluetooth playback device.
-# The program needs the .NET 8 Runtime (https://dotnet.microsoft.com/download/dotnet/8.0).
 param([string]$BtAddress = '')
 $ErrorActionPreference = 'Stop'
 
@@ -17,6 +16,9 @@ Get-Process avrcp-takeover -ErrorAction SilentlyContinue | Where-Object { $_.Pat
 Start-Sleep -Milliseconds 500
 New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item "$dist\*" $target -Recurse -Force
+# Files of the C# version (until 2026-12). The program does not use them.
+'avrcp-takeover.dll', 'avrcp-takeover.deps.json', 'avrcp-takeover.runtimeconfig.json', 'avrcp-takeover.pdb', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll' |
+  ForEach-Object { Join-Path $target $_ } | Where-Object { Test-Path $_ } | Remove-Item -Force
 
 # Settings (kept when they exist). Not config.json: the first version reads that file.
 $folder = Join-Path $env:LOCALAPPDATA 'avrcp-takeover'
