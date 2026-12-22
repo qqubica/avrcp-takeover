@@ -62,7 +62,10 @@ largest value in brackets, in MB:
 
 - The installed C# copy waited all night without a connection: 30 to 59 MB of private bytes in 3 hours, 47 MB on average. The value goes
   up and down with the collections, so one look at the Task Manager can show any of these numbers.
-- Connected, with a new title and picture each 3 s, the Rust version goes up to 4.8 MB in five minutes and stays there.
+- Longer connected runs of the Rust version had up to 6 MB: 4.7 to 5.1 MB with a new title and picture each 3 s (after the first five
+  minutes, 23 min in all), and 6.0 MB after 27 min in which other test programs opened and closed media sessions. It is no leak of the
+  program: after 60 titles and pictures the number of blocks in use was the same. The rest is free space inside the Windows heap, and
+  the hand-over after the disconnect gives it back.
 - The C# number of "waiting again" is too low. That run had a list with one fake device, and Kuba's PC has 32 devices in the list. The
   garbage comes from reading that list.
 - The working set also has the pages of Windows DLLs that all processes share. Private bytes are what the program itself costs.

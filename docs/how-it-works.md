@@ -98,7 +98,7 @@ The program runs all day and waits most of it, so it must be small while it wait
 - **Waiting for the amplifier:** the program reads the list of playback devices in the registry each second, and nothing else. It has
   0.8 MB of private memory. The DLLs of COM, WinRT and the shell are not in the process: `build.rs` tells the linker to load
   them at their first call (`/DELAYLOAD`), and the first call is in `prepare_media`, after the amplifier connects.
-- **Connected:** 4 to 5 MB. Nearly all of it belongs to Windows: the list of sessions, the sound meter, and the
+- **Connected:** 4 to 6 MB. Nearly all of it belongs to Windows: the list of sessions, the sound meter, and the
   `MediaPlayer` that carries the own session.
 - **Waiting again:** the program cannot give this memory back. Windows keeps its media DLLs in the process, and each closed
   `MediaPlayer` leaves something behind ([windows-internals.md](windows-internals.md)). Only the end of the process frees it. So 10 s

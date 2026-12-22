@@ -15,7 +15,7 @@
 - The program and `tools/session-lab` have an icon (Task Manager, Explorer).
 - **The program is written in Rust now** (before: C#). It does the same, with the same settings, the same log lines and the same
   commands. It needs no .NET Runtime, and it is one file of 0.5 MB (before: 7 files, 25.7 MB). It needs much less memory: 0.8 MB of
-  private memory while it waits for the amplifier (before: 30 to 59 MB on a CPU with 128 MB of L3 cache), and 4 to 5 MB while the
+  private memory while it waits for the amplifier (before: 30 to 59 MB on a CPU with 128 MB of L3 cache), and 4 to 6 MB while the
   amplifier is connected (before: 22 to 46 MB). The numbers: [docs/history.md](docs/history.md).
 - 10 s after the amplifier disconnects, the program starts itself again. Only that frees the memory of the media parts of Windows.
 - To build the program you need Rust, not the .NET 8 SDK. `install.ps1` deletes the files of the C# version.
