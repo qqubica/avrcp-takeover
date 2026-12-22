@@ -9,5 +9,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- .NET derives the size of its garbage from the cache of the CPU: on a CPU with 128 MB of L3 cache, this program kept up to 50 MB
+         of garbage while it only waited. A limit for the whole heap (64 MB, in bytes) also makes the collections come sooner.
+         System.GC.Gen0Size has no effect from this file (tested with .NET 8.0.29). -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="67108864" />
+  </ItemGroup>
 </Project>

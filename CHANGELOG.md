@@ -14,6 +14,8 @@
   "stop" (setting `ignoreStopSeconds`, never released) left the amplifier silent while the video played. That
   setting is gone. New log line `UNGUARDED` for a stop that the program could not see.
 - The program and `tools/session-lab` have an icon (Task Manager, Explorer).
+- Less memory: a limit of 64 MB for the .NET heap. .NET derives the size of its garbage from the cache of the CPU. On a CPU with
+  128 MB of L3 cache, the program had 30 to 59 MB of private memory while it only waited. With the limit it has about 13 MB.
 - Test tools: option `--connected-now` of `run`, step `JT:<id>` (send "stop") of `tools/session-lab`.
 - The tries to become the "current" session start again when the own session is removed. Before, the first
   try for a new own session could come at once and fail, and the next try came 30 s later. Fast tries: 8
